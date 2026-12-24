@@ -64,7 +64,7 @@ export async function safari(port: number): Promise<Driver & { close(): Promise<
     engine: "safari",
     goto: async query => { await call("POST", `${at}/url`, { url: base + query }); },
     evaluate: async (fn, arg) => {
-      const script = `const [arg, done] = arguments; Promise.resolve((${fn})(arg)).then(value => done({ value }), error => done({ error: String(error && error.stack || error) }));`;
+      const script = `const [arg, done] = arguments; Promise.resolve((${fn})(arg)).then(value => done({ value }), error => done({ error: [error, error && error.stack].join("\\n") }));`;
       const result = await call("POST", `${at}/execute/async`, { script, args: [arg ?? null] });
       if (result.error) throw new Error(result.error);
       return result.value;
@@ -113,7 +113,9 @@ async function rgb(d: Driver, points: Array<[number, number]>) {
     const canvas = document.createElement("canvas");
     canvas.width = image.width;
     canvas.height = image.height;
-    const context = canvas.getContext("2d")!;
+    // Kept off the GPU: on the M1 virtual machines that run the hosted checks,
+    // Safari cannot read an accelerated 2D canvas back.
+    const context = canvas.getContext("2d", { willReadFrequently: true })!;
     context.drawImage(image, 0, 0);
     return points.map(([x, y]) => {
       const [r, g, b] = context.getImageData(Math.round(x * ratio), Math.round(y * ratio), 1, 1).data;
@@ -840,7 +842,7 @@ async function pilotMotion(d: Driver, then: "none" | "reverse" | "cancel") {
       const canvas = document.createElement("canvas");
       canvas.width = image.width;
       canvas.height = image.height;
-      const context = canvas.getContext("2d")!;
+      const context = canvas.getContext("2d", { willReadFrequently: true })!; // As in rgb.
       context.drawImage(image, 0, 0);
       const ratio = image.width / surface.width;
       return context.getImageData(Math.floor((at.x - surface.left) * ratio), Math.floor((at.y - surface.top) * ratio), 1, 1).data[3];
