@@ -1,0 +1,69 @@
+name: Pull request checks
+
+# No path filters: a required check that is skipped stays pending and blocks the pull request.
+on:
+  pull_request:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.9.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm check:node
+      - run: pnpm build-storybook
+      # Last, because it replaces the installed React with the oldest version the peer range allows.
+      - name: check:node on React 18
+        run: |
+          pnpm add -D react@18 react-dom@18
+          node -p '"React " + require("react").version' | tee /dev/stderr | grep -q '^React 18\.'
+          pnpm check:node
+
+  # Desktop Safari is left out: on the hosted M1 Macs its screenshots come back blank. Run it locally before a release.
+  visual:
+    runs-on: macos-26
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.9.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install ${{ matrix.project }}
+      # Without it, Tab skips buttons in WebKit.
+      - name: Turn on keyboard navigation
+        run: defaults write -g AppleKeyboardUIMode -int 2
+      - run: pnpm test:visual --project ${{ matrix.project }} --reporter=list
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: results-${{ matrix.project }}
+          path: test-results
+          if-no-files-found: ignore

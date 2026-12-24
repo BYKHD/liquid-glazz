@@ -64,7 +64,7 @@ export async function safari(port: number): Promise<Driver & { close(): Promise<
     engine: "safari",
     goto: async query => { await call("POST", `${at}/url`, { url: base + query }); },
     evaluate: async (fn, arg) => {
-      const script = `const [arg, done] = arguments; Promise.resolve((${fn})(arg)).then(value => done({ value }), error => done({ error: String(error && error.stack || error) }));`;
+      const script = `const [arg, done] = arguments; Promise.resolve((${fn})(arg)).then(value => done({ value }), error => done({ error: [error, error && error.stack].join("\\n") }));`;
       const result = await call("POST", `${at}/execute/async`, { script, args: [arg ?? null] });
       if (result.error) throw new Error(result.error);
       return result.value;
@@ -822,7 +822,7 @@ export const checks: Record<string, (d: Driver) => Promise<void>> = {
 // map's alpha halfway between the first two members. The transition runs for
 // `motion` ms, not the pilot's 350: how many steps decode in time depends on
 // the machine's load, and the check is of the behaviour, not the pacing.
-const motion = 1500;
+const motion = 4000;
 async function pilotMotion(d: Driver, then: "none" | "reverse" | "cancel") {
   await d.goto(`?pilot&path=copy&dur=${motion}`);
   await onCopy(d);
@@ -1330,6 +1330,7 @@ checks["a warm loupe draws on its first held frame and squashes in both directio
       const encode = HTMLCanvasElement.prototype.toDataURL, decode = HTMLImageElement.prototype.decode;
       HTMLCanvasElement.prototype.toDataURL = function(...args) { builds++; return encode.apply(this, args); };
       HTMLImageElement.prototype.decode = function() { decodes++; return decode.call(this); };
+      const raf = window.requestAnimationFrame;
       const frame = () => new Promise<number>(resolve => requestAnimationFrame(resolve));
       try {
         knob.click();
@@ -1340,20 +1341,23 @@ checks["a warm loupe draws on its first held frame and squashes in both directio
         const deadline = performance.now() + 3000;
         while (knob.style.scale !== "1.214 1.352" && performance.now() < deadline) await frame();
         const held = size();
-        // 200 ms of the library's own clock, which a frame advances by at most 50 ms
-        // (advanceLoupe). A count of frames took slow ones past the screen's edge,
-        // where the copy is dropped.
+        // A long frame advances the library's model by at most 50 ms (advanceLoupe).
+        // Show every callback that clock, so slow frames cannot carry the knob
+        // past the screen's edge, where the copy is dropped.
+        let seen: number | undefined, lag = 0;
+        window.requestAnimationFrame = cb => raf(now => {
+          lag += Math.max(0, now - (seen ?? now) - 50);
+          seen = now;
+          cb(now - lag);
+        });
         // Each drag continues from where the knob is: a jump would read as a
         // velocity spike and swamp the squash's low-pass.
         const drag = async (direction: number) => {
           const origin = parseFloat(knob.style.translate) || 0;
           const start = await frame();
-          let last = start;
           let peak = size();
-          for (let modelled = 0; modelled < 200;) {
-            const now = await frame();
-            modelled += Math.min(now - last, 50);
-            last = now;
+          for (let now = start; now - start < 200;) {
+            now = await frame();
             knob.style.translate = `${origin + direction * (now - start)}px`;
             const drawn = size();
             if ((drawn.h - peak.h) * direction < 0) peak = drawn;
@@ -1361,11 +1365,13 @@ checks["a warm loupe draws on its first held frame and squashes in both directio
           return peak;
         };
         const right = await drag(1);
-        await new Promise(resolve => setTimeout(resolve, 1200));
+        const released = await frame();
+        while (await frame() - released < 1200);
         const left = await drag(-1);
         return { rest, first, held, right, left, builds, decodes, sameFilter: filter === track.querySelector("filter"),
           sameCopy: copy === track.querySelector("[data-glass-lens]")?.querySelector("[data-glass-copy]") };
       } finally {
+        window.requestAnimationFrame = raf;
         HTMLCanvasElement.prototype.toDataURL = encode;
         HTMLImageElement.prototype.decode = decode;
       }
