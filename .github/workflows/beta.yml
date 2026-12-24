@@ -51,6 +51,11 @@ jobs:
           fi
           n=$(jq --arg prefix "$base-beta." '[.[] | select(startswith($prefix)) | ltrimstr($prefix) | tonumber] | max // -1 | . + 1' <<<"$versions")
           pnpm changeset version --snapshot "beta.$n"
+          # Changesets that bump nothing leave the stable version in place, and a published number can't be reused.
+          if [ "$(jq -r .version package.json)" != "$base-beta.$n" ]; then
+            echo "::error::No changeset on develop bumps the version, so there is no beta to publish."
+            exit 1
+          fi
       - run: pnpm build
       - run: pnpm pack
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

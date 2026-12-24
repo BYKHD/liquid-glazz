@@ -69,6 +69,8 @@ For the maintainer. Before a beta or a stable release, run `pnpm test:visual --p
 1. **Betas** are published from `develop` with the `Beta` workflow: `gh workflow run beta.yml --ref develop`, or **Run workflow** on the Actions tab. It refuses to run if the `version` in `package.json` differs from the one on `main`, which means step 4 was missed.
 2. **A stable release** starts with a pull request from `develop` to `main`, merged with a merge commit.
 3. A "Version Packages" pull request then opens on `main`. Its checks wait until you press **Approve workflows to run** on it, again after each update. If the button is missing, close and reopen the pull request. Merging it, also with a merge commit, publishes the release.
+
+   If that `Release` run fails, look at npm before merging anything else into `main`. If npm does not have the version, rerun the failed job. If it does, a rerun turns green without creating the tag, so create it with `gh release create vX.Y.Z --target <merge commit of the version pull request>`.
 4. Bring the new version back: `gh pr create --base develop --head main`, merged with a merge commit. If it conflicts, merge `main` into a short-lived branch from `develop` and open the pull request from there.
 
 **Urgent fixes** can skip `develop` when it holds work that is not ready to ship: branch from `main`, open the pull request against `main` with a changeset, then follow steps 3 and 4.

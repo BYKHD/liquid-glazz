@@ -8,8 +8,10 @@ on:
 
 permissions: {}
 
+# By default a newer run replaces a waiting one, which could skip a publish.
 concurrency:
   group: release
+  queue: max
 
 jobs:
   select-mode:
