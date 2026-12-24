@@ -48,7 +48,7 @@ Branch from `develop` and open the pull request against it. Each one is squashed
 
 Three checks run on every pull request: `checks` (types, unit tests, the build, server rendering on React 19 and 18, and the docs build) and the visual suite on Chromium and on Playwright's WebKit. Desktop Safari is not among them, because its screenshots come back blank on the hosted Macs. If you change how the glass is drawn and have a Mac, run `pnpm test:visual --project safari` as well.
 
-If the change affects people who use the package, add a changeset: a Markdown file in `.changeset/` with any unused name.
+If the change affects people who use the package, add a changeset. `pnpm changeset` asks for the bump and a summary and writes the file. You can also write it by hand, as a Markdown file in `.changeset/` with any unused name.
 
 ```md
 ---
@@ -66,9 +66,11 @@ Code comments carry the reason for a decision, not a link to a discussion. Use t
 
 For the maintainer. Before a beta or a stable release, run `pnpm test:visual --project safari` on a Mac: no pull request check covers desktop Safari.
 
-1. **Betas** are published from `develop` with a manually started workflow. It refuses to run if the `version` in `package.json` differs from the one on `main`, which means step 4 was missed.
+1. **Betas** are published from `develop` with the `Beta` workflow: `gh workflow run beta.yml --ref develop`, or **Run workflow** on the Actions tab. It refuses to run if the `version` in `package.json` differs from the one on `main`, which means step 4 was missed.
 2. **A stable release** starts with a pull request from `develop` to `main`, merged with a merge commit.
-3. A "Version Packages" pull request then opens on `main`. Merging it, also with a merge commit, publishes the release.
+3. A "Version Packages" pull request then opens on `main`. Its checks wait until you press **Approve workflows to run** on it, again after each update. If the button is missing, close and reopen the pull request. Merging it, also with a merge commit, publishes the release.
+
+   If that `Release` run fails, look at npm before merging anything else into `main`. If npm does not have the version, rerun the failed job. If it does, a rerun turns green without creating the tag, so create it with `gh release create vX.Y.Z --target <merge commit of the version pull request>`.
 4. Bring the new version back: `gh pr create --base develop --head main`, merged with a merge commit. If it conflicts, merge `main` into a short-lived branch from `develop` and open the pull request from there.
 
 **Urgent fixes** can skip `develop` when it holds work that is not ready to ship: branch from `main`, open the pull request against `main` with a changeset, then follow steps 3 and 4.
