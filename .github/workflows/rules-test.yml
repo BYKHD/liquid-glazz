@@ -1,0 +1,25 @@
+name: Rules test
+on:
+  pull_request:
+    branches: ['rules-test/**']
+  push:
+    branches: [rules-test/env]
+permissions:
+  contents: read
+jobs:
+  checks:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps: [{ run: sleep 75 }]
+  visual:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        project: [chromium, webkit]
+    steps: [{ run: sleep 75 }]
+  environment:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    environment: npm
+    steps: [{ run: echo reached }]
