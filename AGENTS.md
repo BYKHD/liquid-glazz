@@ -25,4 +25,6 @@ The glass must bend live DOM, and no browser lets WebGL read live DOM. Refractio
 - `experiments` in `src/steps.ts` and the loupe's internal overrides are instruments, not public API. Do not export them.
 - Use the terms in [GLOSSARY.md](GLOSSARY.md).
 
+Issues are in this repository's GitHub Issues. Use the `gh` CLI to read and file them.
+
 Raise architectural choices in an issue before writing code. That includes adding a dependency, a second package or a second renderer, and changing the public API.
