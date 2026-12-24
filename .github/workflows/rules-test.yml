@@ -10,14 +10,14 @@ jobs:
   checks:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
-    steps: [{ run: sleep 75 }]
+    steps: [{ run: sleep 10 }]
   visual:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     strategy:
       matrix:
         project: [chromium, webkit]
-    steps: [{ run: sleep 75 }]
+    steps: [{ run: sleep 10 }]
   environment:
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
