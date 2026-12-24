@@ -1,0 +1,81 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="Docs/Usage" />
+
+# Usage
+
+## 1. Mark the content behind the glass
+
+Wrap the page content the glass sits over in `GlassBackdrop`. On WebKit the glass filters a copy of this content, so without it Safari shows frost where the glass should bend. On Chromium it has no effect, so mark it anyway.
+
+```tsx
+<GlassBackdrop asChild>
+  <main className="page">…your page…</main>
+</GlassBackdrop>
+```
+
+- Marked content must paint an **opaque background**. Development builds warn otherwise.
+- The copy has its ids stripped, so style marked content by **class**, not by `#id`.
+- You can mount several backdrops. Every glass group copies every mounted backdrop; there is nothing to wire.
+
+## 2. Build a glass group
+
+A `GlassGroup` owns one glass surface. Each `Glass` inside it is one member: a real control whose shape is its own box and `border-radius`.
+
+```tsx
+<GlassGroup asChild spacing={8}>
+  <nav className="toolbar" aria-label="Toolbar">
+    <Glass asChild><button type="button">Back</button></Glass>
+    <Glass asChild><button type="button">Share</button></Glass>
+  </nav>
+</GlassGroup>
+```
+
+- Every component renders a `div` unless `asChild` merges it onto its single child element. Refs are forwarded, and other props (`className`, `style`, events) pass through.
+- `Glass` must be inside a `GlassGroup`.
+- The surface is the group's first child, placed over the members' bounding box, so the group element is the positioning context. Position the group yourself, for example `position: sticky` for a bar that stays while the page scrolls under it.
+- Give members a `border-radius` for capsules and rounded rectangles. It is clamped to half the shorter side.
+
+## 3. Choose the material
+
+<table>
+  <thead><tr><th>Prop</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><code>variant</code></td><td><code>"regular" | "clear" | "identity"</code></td><td><code>"regular"</code></td><td><code>regular</code> is frosted, lit glass. <code>clear</code> refracts more deeply with almost no frost; over bright content, dim your own media (about 35% black). <code>identity</code> draws no glass and keeps the members as laid out, so you can turn glass off without remounting.</td></tr>
+    <tr><td><code>spacing</code></td><td><code>number</code> (CSS px)</td><td><code>8</code></td><td>Members closer than this merge into one shape.</td></tr>
+    <tr><td><code>scheme</code></td><td><code>"light" | "dark"</code></td><td>the page's colour scheme</td><td>Light or dark material. Without it, the group is dark only where the page opts in to <code>color-scheme: dark</code> (or <code>light dark</code>) and the user prefers dark. It updates live.</td></tr>
+    <tr><td><code>deliveryPath</code></td><td><code>"auto" | "backdrop-filter" | "copy" | "frost"</code></td><td><code>"auto"</code></td><td>Forces a delivery path. Reduced transparency (frost) and forced colours (solid) always win.</td></tr>
+    <tr><td><code>resolution</code></td><td><code>"auto" | number</code> (0.25–1)</td><td><code>"auto"</code></td><td>The share of device pixels the copy path filters at. Safari runs SVG filters on the CPU, so a lower share is cheaper. <code>auto</code> picks 1, 2/3 or 1/2 from the surface's area. No effect on other paths.</td></tr>
+  </tbody>
+</table>
+
+The group sets `data-glass-path` to the path in use (`backdrop-filter`, `copy`, `frost` or `solid`). It is absent under `identity`.
+
+## 4. Move the glass
+
+The library drives no motion of its own for groups. Move the members with your own CSS (for example a `transition` on `width`) and the group follows, merging and splitting as members come close. Remove your transition under `prefers-reduced-motion`. See the **Motion** story.
+
+## 5. Add a loupe
+
+`GlassLoupe` is clear glass over one control that shows while you hold it. You own the gesture, the position and the keyboard; pass `held` while the loupe is held or dragged. The library lifts it, stretches it and splits colour as it moves, and fades it over 200 ms on release.
+
+```tsx
+<GlassLoupe held={dragging} className="track">
+  <div className="knob" />
+</GlassLoupe>
+```
+
+- Its single child element is the member. Move it with `translate` or a transform without scale; the library owns its CSS `scale`.
+- Place it outside any `GlassGroup`. It never merges with a group or another loupe. Paint it above a bar by DOM order or `z-index`.
+- The default `bend="bevel"` draws detail inward on a knob. Use `bend="fold"` for a selection over a glass tab bar or segmented control.
+- Pass `foreground` to draw decoration inside the held loupe, such as a tab bar's labels in the selected colour. It is laid out in the member's box at the page's scale, so it lines up with what lies beneath, and is bent on its own (`foregroundBend`, default 0.2). Grow each item about its own centre with `scale: var(--glass-loupe-magnify)` (1 at rest, the held width scale when held: 1.214 by default), as Apple's tab bar does. It is hidden from assistive technology. Hide what it replaces beneath the loupe yourself; the **Tab bar** example cuts the lens out of its labels.
+- A hold grows the member by `heldScale`, a [width, height] pair. The default, `[1.214, 1.352]`, is Apple's held tab-bar lens; pass `[1.56, 1.55]` for a switch thumb or slider knob, as Apple's grow.
+- While held, the foreground splits colour at the rim as the glass beneath does. `foregroundBlur` (default 1.5 pt) softens it toward the rim, fading to sharp over the bent band. 0 keeps it sharp; Reduce Motion turns it off.
+- Props: `held` (default `false`), `heldScale`, `foreground`, `foregroundBend`, `foregroundBlur`, `deliveryPath` and `resolution` as on `GlassGroup`.
+
+## Rules and limits
+
+- **Chromium:** an ancestor of the group with `filter`, `opacity` below 1, a mask, `clip-path` or `mix-blend-mode` hides the page from the glass. Development builds warn when they can detect it.
+- **WebKit:** the marked content is rendered twice. Iframes do not mirror into the copy; canvas and video follow the original while near the glass. Safari does not report reduced transparency, so use `deliveryPath="frost"` to give it yourself.
+- **Accessibility:** the glass surface, the filter and any copy are `aria-hidden`, inert and unfocusable. Your controls keep their own semantics, tab order and hit areas in every mode.
+- **Server rendering:** the first paint is frost; refraction starts on the client.

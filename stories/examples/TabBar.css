@@ -1,0 +1,69 @@
+.tab-bar { position: relative; }
+.tab-bar-group, .tab-bar-loupe { position: absolute; inset: 0; }
+.tab-bar-loupe { pointer-events: none; }
+.tab-bar-bar, .tab-bar-front {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  border-radius: 999px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  scale: var(--lift);
+}
+/* A CSS transition, so the WebKit copy path can follow the lift. */
+@media (prefers-reduced-motion: no-preference) {
+  .tab-bar-bar, .tab-bar-front { transition: scale var(--lift-spring); }
+}
+.tab-bar-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: #14212a;
+  font: 600 10px/12px system-ui, sans-serif;
+  cursor: pointer;
+}
+.tab-bar-item:focus-visible { outline: 2px solid #0a7aff; outline-offset: -4px; }
+.tab-bar-item svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+.tab-bar-item[aria-current], .tab-bar-tint .tab-bar-item { color: var(--active); }
+.tab-bar-item[aria-current] svg, .tab-bar-tint svg { fill: currentColor; }
+.tab-bar-item[aria-current] circle:has(+ path), .tab-bar-tint circle:has(+ path) { fill: none; }
+/* While held, only the lens shows the selected colour; the selection moves on release. */
+.tab-bar-row[data-held] .tab-bar-item[aria-current] { color: #14212a; }
+.tab-bar-row[data-held] [aria-current] svg { fill: none; }
+/* The pill and the labels overlap in one grid cell. Not absolutely positioned:
+   in the loupe's copy an absolutely positioned box loses its content box. */
+.tab-bar-light, .tab-bar-pill, .tab-bar-row { grid-area: 1 / 1; }
+/* Positioned, so it paints over the pill, which its translate lifts above unpositioned boxes. */
+.tab-bar-row { position: relative; display: flex; padding-inline: var(--pad); }
+/* Apple's held bar reads about 11 levels over its rest, over greys
+   and over black (iOS 26.2 and 27.0). For light glass; on dark glass about 5% gives the same. */
+.tab-bar-light {
+  border-radius: 999px;
+  background: rgb(255 255 255 / 18%);
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+.tab-bar-light[data-held] { opacity: 1; }
+.tab-bar-pill {
+  align-self: center;
+  border-radius: 999px;
+  /* Apple's selection: neutral grey, 233 on its 252 bar over white (iPhone 17 Simulator, iOS 26.2). */
+  background: rgb(0 0 0 / 7.5%);
+  transition: opacity 200ms ease-out;
+}
+.tab-bar-pill[data-held] { opacity: 0; }
+/* The loupe's foreground: the bar's row in the selected colour, in the bar's place. */
+.tab-bar-front { inset: auto; left: 0; display: grid; }
+.tab-bar-tint { display: flex; padding-inline: var(--pad); }
+/* Each tab grows about its own centre while held, by the loupe's lift (×1.214 held). */
+.tab-bar-tint .tab-bar-item { scale: var(--glass-loupe-magnify, 1); }
+/* The loupe's member: it only places the glass and draws nothing of its own. */
+.tab-bar-lens { position: absolute; left: 0; border-radius: 999px; }

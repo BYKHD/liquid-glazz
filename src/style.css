@@ -1,0 +1,356 @@
+:where([data-glass-group], [data-glass-member]) {
+  position: relative;
+}
+
+:where([data-glass-member]) {
+  background-color: transparent;
+}
+
+[data-glass-surface] {
+  position: absolute;
+  pointer-events: none;
+  /* Never shown (the surface is inert): read by script for the page's used colour scheme. */
+  caret-color: CanvasText;
+}
+
+[data-glass-frost-member],
+[data-glass-surface] > svg {
+  position: absolute;
+  pointer-events: none;
+}
+
+[data-glass-frost-member] { display: none; }
+
+[data-glass-surface]:not([data-glass-mapped]) > [data-glass-frost-member] {
+  display: block;
+}
+
+/* Before measurement the member already has its exact CSS box and radius.
+   Once measured, the group's surface takes over at the same bounds. */
+:where([data-glass-unmeasured]) [data-glass-member],
+[data-glass-surface]:not([data-glass-multiple], [data-glass-mapped]),
+[data-glass-frost-member] {
+  background-color: rgb(245 246 248 / 24%);
+  -webkit-backdrop-filter: blur(10px) saturate(1.5);
+  backdrop-filter: blur(10px) saturate(1.5);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 45%);
+}
+
+/* Safari's text autosizing would inflate the page's text and not the copy's. */
+[data-glass-backdrop] {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Copy path. The frost underlay shows wherever nothing
+   marked lies beneath the glass. The primitive bounds of the copy's filter need
+   a composited ancestor that is not the lens. */
+[data-glass-underlay],
+[data-glass-layer],
+[data-glass-lens],
+[data-glass-highlight] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+[data-glass-underlay] {
+  -webkit-backdrop-filter: blur(10px) saturate(1.5);
+  backdrop-filter: blur(10px) saturate(1.5);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+
+[data-glass-layer] {
+  --glass-share: 1;
+  transform: translateZ(0);
+}
+
+/* Lay out the lens at filter resolution. Scaling its composited parent keeps
+   WebKit from sizing the filter itself by the enlarged screen bounds. */
+[data-glass-layer][data-glass-reduced] {
+  width: calc(100% * var(--glass-share));
+  height: calc(100% * var(--glass-share));
+  transform: scale(calc(1 / var(--glass-share)));
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+[data-glass-lens] {
+  overflow: hidden;
+}
+
+[data-glass-highlight] {
+  mix-blend-mode: plus-lighter;
+  opacity: 0.1451; /* 37 green levels over the face on grey 128 */
+}
+[data-glass-highlight="dark"] { opacity: 0.1765; }
+[data-glass-highlight="clear"] { opacity: 0.8; mix-blend-mode: normal; }
+
+/* The outline image has its own margin outside the surface. */
+[data-glass-side] {
+  position: absolute;
+  pointer-events: none;
+}
+
+/* Keep the decoded outline and rim available when CSS switches off refraction. */
+[data-glass-path="backdrop-filter"] > [data-glass-surface] > :is([data-glass-underlay], [data-glass-highlight]) {
+  display: none;
+}
+[data-glass-path="frost"] > [data-glass-surface] > [data-glass-underlay] {
+  background-color: rgb(245 246 248 / 24%);
+}
+
+/* A loupe shows what lies under it, so its fallback keeps the rim and the
+   light fill and never blurs. Groups keep their frost. */
+[data-glass-path="frost"] > [data-glass-loupe-surface],
+[data-glass-path="frost"] > [data-glass-loupe-surface] > [data-glass-underlay],
+[data-glass-unmeasured] [data-glass-member][data-glass-loupe] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-glass-surface][data-glass-mapped] {
+    backdrop-filter: none !important;
+    filter: none !important;
+    box-shadow: none !important;
+  }
+  [data-glass-layer] { display: none; }
+  [data-glass-surface] > :is([data-glass-underlay], [data-glass-highlight]) { display: block !important; }
+  [data-glass-underlay] { background-color: rgb(245 246 248 / 24%); }
+  [data-glass-loupe-surface] > [data-glass-underlay] {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (forced-colors: active) {
+  [data-glass-side] { display: none; }
+  [data-glass-surface] {
+    forced-color-adjust: none;
+    filter: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+  }
+  [data-glass-surface] > :is([data-glass-underlay], [data-glass-layer], [data-glass-highlight]) { display: none !important; }
+  [data-glass-surface] > [data-glass-frost-member] { display: block; }
+  [data-glass-surface]:not([data-glass-multiple]),
+  [data-glass-frost-member],
+  :where([data-glass-unmeasured]) [data-glass-member]:not([data-glass-loupe]) {
+    background-color: ButtonFace !important;
+  }
+  [data-glass-surface]:not([data-glass-multiple]),
+  [data-glass-frost-member],
+  :where([data-glass-unmeasured]) [data-glass-member] {
+    backdrop-filter: none !important;
+    box-shadow: inset 0 0 0 1px ButtonText !important;
+  }
+  /* A loupe is the ring alone, so the labels or value beneath stay visible. */
+  [data-glass-surface][data-glass-loupe-surface] { background-color: transparent !important; }
+}
+
+/* A viewport-sized clip laid over the viewport, its height carried in padding:
+   WebKit's Find on Page skips text under an empty content box. */
+[data-glass-clip] {
+  position: absolute;
+  left: calc(var(--glass-viewport-left) * var(--glass-share));
+  top: calc(var(--glass-viewport-top) * var(--glass-share));
+  width: calc(var(--glass-viewport-width) * var(--glass-share));
+  padding-bottom: calc(var(--glass-viewport-height) * var(--glass-share));
+  box-sizing: content-box;
+  height: 0;
+  overflow: hidden;
+}
+
+/* Chromium's reduced copy paints a clip placed at a fractional
+   offset a device pixel out of line with the page; placed by a transform it
+   lines up. Only where the unprefixed url() works: WebKit keeps its placement. */
+@supports (backdrop-filter: url(#a)) and (not (-webkit-backdrop-filter: url(#a))) {
+  [data-glass-layer][data-glass-reduced] > [data-glass-lens] > [data-glass-clip] {
+    left: 0;
+    top: 0;
+    transform: translate(
+      calc(var(--glass-viewport-left) * var(--glass-share)),
+      calc(var(--glass-viewport-top) * var(--glass-share))
+    );
+  }
+}
+
+[data-glass-viewport] { display: contents; }
+
+[data-glass-reduced] > [data-glass-lens] > [data-glass-clip] {
+  contain: strict;
+}
+
+/* Sticky descendants and scroll margins use the page's original viewport. */
+[data-glass-reduced] > [data-glass-lens] > [data-glass-clip] > [data-glass-viewport] {
+  display: block;
+  width: var(--glass-viewport-width);
+  height: var(--glass-viewport-height);
+  overflow: hidden;
+  transform: scale(var(--glass-share));
+  transform-origin: 0 0;
+}
+
+/* In normal flow, never transformed: moved by its margin on the root scroll timeline.
+   The base margin holds when the page cannot scroll and the timeline is inactive. */
+@keyframes glass-copy-scroll {
+  from { margin-top: var(--glass-scroll-start); }
+  to { margin-top: calc(var(--glass-scroll-start) - var(--glass-scroll-range)); }
+}
+
+[data-glass-copy] {
+  margin-top: var(--glass-scroll-start, 0px);
+  animation: glass-copy-scroll linear both;
+  animation-timeline: scroll(root block);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* The copy wrapper carries the backdrop's border box. */
+[data-glass-copy] > * {
+  margin: 0 !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+}
+
+/* What would sit on its own layer, which Safari draws unfiltered over the glass. */
+[data-glass-copy] *,
+[data-glass-member-copy] *,
+:host([data-glass-copy-shadow]) * {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  will-change: auto !important;
+  animation: none !important;
+  transition: none !important;
+}
+
+/* A glass group inside marked content keeps its box in the copy and shows nothing. */
+[data-glass-member-copy] [data-glass-surface],
+[data-glass-copy] [data-glass-group],
+[data-glass-copy] [data-glass-surface],
+:host([data-glass-copy-shadow]) [data-glass-surface] {
+  visibility: hidden !important;
+}
+
+/* Marks set from the source's computed style (src/copy.ts). */
+[data-glass-mark~="hide"] { visibility: hidden !important; }
+[data-glass-mark~="noscroll"] { overflow: hidden !important; }
+[data-glass-mark~="flat"] { transform: none !important; }
+[data-glass-mark~="flat2d"] { transform: var(--glass-flat) !important; }
+[data-glass-mark~="abs"] {
+  height: 0 !important;
+  min-height: 0 !important;
+  padding-bottom: var(--glass-pad) !important;
+  overflow: hidden !important;
+}
+
+[data-glass-loupe-surface] { translate: -50% -50%; }
+[data-glass-loupe-surface="leaving"] { opacity: 0; transition-property: opacity; transition-timing-function: linear; }
+[data-glass-loupe-copy]:not([data-glass-loupe-ready]) { opacity: 0; }
+
+/* Keep nested filters in their own coordinates, including their
+   underlying scroll margin before WebKit samples their scroll timeline. */
+[data-glass-group-copy], [data-glass-member-copy] {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+[data-glass-group-copy] { transform: scale(var(--glass-share)); }
+[data-glass-group-copy] [data-glass-copy] {
+  margin-top: calc(var(--glass-scroll-start) - var(--glass-group-scroll));
+}
+/* The clip has an empty content box for Find. Its child has the member's
+   original dimensions and lays out its label in normal flow. */
+[data-glass-member-copy] { height: 0; box-sizing: content-box; overflow: hidden; }
+[data-glass-member-copy] > [data-glass-member] {
+  position: relative !important;
+  inset: auto !important;
+  margin: 0 !important;
+  transform: none !important;
+  translate: none !important;
+  scale: none !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: var(--glass-member-height) !important;
+}
+
+/* Keep the decoded maps and the placed copies ready for the next hold. */
+[data-glass-loupe-surface="rest"] {
+  visibility: hidden;
+  opacity: 0;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+[data-glass-loupe-surface="rest"] [data-glass-lens] { filter: none !important; }
+
+/* A loupe always shows its backdrop sharp, including gaps between copies. */
+[data-glass-loupe-surface] > [data-glass-underlay] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+[data-glass-loupe-surface] > :is([data-glass-highlight], [data-glass-underlay], [data-glass-side]),
+[data-glass-loupe-surface]:not([data-glass-mapped]),
+[data-glass-path="solid"] > [data-glass-loupe-surface] {
+  scale: var(--glass-loupe-scale);
+}
+[data-glass-loupe-surface] > [data-glass-highlight] { opacity: var(--glass-loupe-light, 0); }
+
+/* The box is trimmed near a screen edge on the backdrop-filter path (trimLoupe in
+   src/delivery.ts). What it holds keeps the built box, about the same centre. */
+[data-glass-loupe-surface] > :is([data-glass-highlight], [data-glass-underlay]),
+[data-glass-loupe-surface] > [data-glass-foreground],
+[data-glass-loupe-surface][data-glass-mapped]::after {
+  left: calc(-1 * var(--glass-loupe-trim-x, 0px));
+  top: calc(-1 * var(--glass-loupe-trim-y, 0px));
+  width: calc(100% + 2 * var(--glass-loupe-trim-x, 0px));
+  height: calc(100% + 2 * var(--glass-loupe-trim-y, 0px));
+}
+
+/* The foreground fills the built box and is scaled to the drawn glass,
+   like the highlight; its filter clips it to the outline and bends it. Before
+   the maps arrive, or without them, the box's own corners clip it. Its content
+   is laid out in the member's box, counter-scaled to stay 1:1 with the page
+   beneath; --glass-loupe-magnify gives the lift's growth for each item. */
+[data-glass-foreground] {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+[data-glass-loupe-surface][data-glass-mapped] > [data-glass-foreground] { scale: var(--glass-loupe-scale); }
+[data-glass-foreground-content] {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--glass-loupe-member-width);
+  height: var(--glass-loupe-member-height);
+  translate: -50% -50%;
+  scale: var(--glass-loupe-foreground-scale, 1);
+}
+
+/* On iOS 27.0 the held lens's rim is the group's: a dark line all round outside
+   the outline, drawn by the shared
+   outline image, and a light at the top and bottom, the shared highlight's. Only the lift shadow is the loupe's
+   own; it matches Apple's held lens (iOS 26.2) within 0.5% over grey 192 and
+   fades with the surface. The box is the built map size, so
+   --glass-loupe-unit restores lengths in the member's own pixels. */
+[data-glass-loupe-surface][data-glass-mapped]::after {
+  --u: var(--glass-loupe-unit, 1px);
+  content: "";
+  position: absolute;
+  border-radius: inherit;
+  pointer-events: none;
+  scale: var(--glass-loupe-scale);
+  box-shadow: 0 calc(4 * var(--u)) calc(12 * var(--u)) rgb(0 0 0 / 14%);
+}
+@media (forced-colors: active) {
+  [data-glass-loupe-surface]::after { display: none; }
+}

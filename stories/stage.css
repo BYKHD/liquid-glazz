@@ -1,0 +1,121 @@
+/* Story scaffolding only: the page behind the glass and where the glass sits. */
+* { box-sizing: border-box; }
+body { margin: 0; }
+
+.lg-backdrop { min-height: 220vh; margin: 0; }
+.lg-photo { background: #2b2b2b center top / cover no-repeat; }
+
+/* The mock web page (.storybook/website.tsx). */
+.lg-website { padding: 0; font: 400 16px/1.6 system-ui, -apple-system, sans-serif; color: #1d1b18; background: #f7f3ec; }
+.lg-website p { margin: 0; }
+.site h1, .site h2, .site h3, .site blockquote, .site-logo { font-family: ui-serif, "Iowan Old Style", Georgia, serif; font-weight: 600; letter-spacing: -0.01em; }
+.site h2 { margin: 0 0 20px; font-size: 30px; line-height: 1.15; }
+.site img { display: block; width: 100%; object-fit: cover; }
+
+.site-nav { display: flex; align-items: center; gap: 28px; padding: 18px 40px; font-size: 15px; background: #f7f3ec; border-bottom: 1px solid #e4dccf; }
+.site-logo { margin-right: auto; font-size: 24px; }
+.site-pill { padding: 8px 18px; border-radius: 999px; background: #1d1b18; color: #f7f3ec; font-weight: 600; }
+
+.site-hero { display: grid; align-content: end; min-height: 560px; padding: 48px 40px; color: #fff; background: #345 center / cover no-repeat; box-shadow: inset 0 -280px 200px -120px rgb(0 0 0 / 55%); }
+.site-hero h1 { max-width: 12em; margin: 8px 0 12px; font-size: clamp(40px, 7vw, 76px); line-height: 1.02; }
+.site-hero p { max-width: 34em; font-size: 18px; }
+.site-kicker { font-size: 13px !important; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
+
+.site-lead { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px 48px; padding: 72px 40px 24px; font-size: 18px; }
+.site-lead h2 { grid-column: 1 / -1; }
+.site-section { padding: 56px 40px; }
+
+.site-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 28px; }
+.site-card img { aspect-ratio: 4 / 3; border-radius: 14px; margin-bottom: 14px; }
+.site-card h3 { margin: 6px 0 4px; font-size: 22px; line-height: 1.2; }
+.site-card p { color: #6f675c; font-size: 14px; }
+.site-tag { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #c2552b; }
+
+.site-quote { padding: 120px 40px; text-align: center; color: #fff; background: #123 center / cover no-repeat; }
+.site-quote blockquote { max-width: 18em; margin: 0 auto 16px; font-size: clamp(28px, 4.5vw, 46px); line-height: 1.15; }
+
+.site-kit { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+.site-product { display: flex; flex-direction: column; justify-content: space-between; min-height: 200px; padding: 20px; border-radius: 18px; color: #fff; font-weight: 600; }
+.site-product strong { font-size: 28px; }
+
+.site-places { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+.site-places figure { margin: 0; }
+.site-places img { aspect-ratio: 3 / 4; border-radius: 14px; }
+.site-places figcaption { padding-top: 8px; color: #6f675c; font-size: 14px; }
+.site-places figcaption strong { display: block; color: #1d1b18; font-size: 16px; }
+
+.site-news { display: grid; justify-items: start; gap: 12px; margin: 0 40px 56px; padding: 48px; border-radius: 24px; color: #fff; background: linear-gradient(135deg, #1f4e5f, #3a8f85); }
+.site-news h2 { margin: 0; }
+.site-field { min-width: min(320px, 100%); margin-top: 8px; padding: 12px 18px; border-radius: 999px; background: #fff; color: #8a8378; }
+
+.site-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; padding: 40px; font-size: 14px; color: #d8d1c5; background: #1d1b18; }
+.site-footer small { flex-basis: 100%; color: #8a8378; }
+
+/* The glass stays in place while the page scrolls under it. */
+.lg-overlay {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 24px;
+  pointer-events: none;
+}
+.lg-overlay > * { pointer-events: auto; }
+
+.lg-row { display: flex; align-items: center; gap: 4px; }
+.lg-label {
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 85%);
+  font: 600 12px/16px system-ui, sans-serif;
+  color: #222;
+}
+
+.lg-capsule {
+  width: 96px;
+  height: 64px;
+  border: 0;
+  border-radius: 999px;
+  font: 600 15px/1 system-ui, sans-serif;
+  color: #111;
+  cursor: pointer;
+}
+.lg-capsule.lg-wide { width: 280px; }
+.lg-hover .lg-capsule[data-hovered] { scale: 1.06; }
+@media (prefers-reduced-motion: no-preference) {
+  /* A native transition lets the copy path sample the spring's glass shapes. */
+  .lg-hover .lg-capsule { transition: scale var(--lg-hover-spring); }
+}
+.lg-motion .lg-capsule { transition: width 350ms ease; }
+.lg-motion .lg-capsule[aria-pressed="true"] { width: 136px; }
+@media (prefers-reduced-motion: reduce) { .lg-motion .lg-capsule { transition: none; } }
+
+.lg-tabs {
+  width: 240px;
+  height: 64px;
+  border-radius: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  font: 600 13px/16px system-ui, sans-serif;
+  color: #111;
+}
+.lg-stack { display: grid; place-items: center; }
+.lg-stack > * { grid-area: 1 / 1; }
+.lg-knob {
+  display: block;
+  width: 96px;
+  height: 72px;
+  padding: 0;
+  border: 0;
+  border-radius: 36px;
+  background: transparent;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .site-nav > span:not(.site-pill) { display: none; }
+  .site-nav, .site-hero, .site-lead, .site-section, .site-quote, .site-footer { padding-inline: 16px; }
+  .site-news { margin-inline: 16px; padding: 32px 20px; }
+}

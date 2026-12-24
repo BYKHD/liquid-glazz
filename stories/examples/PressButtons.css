@@ -1,0 +1,16 @@
+.press-buttons { display: flex; gap: 8px; }
+.press-buttons button {
+  width: 96px;
+  height: 64px;
+  border: 0;
+  border-radius: 999px;
+  font: 600 15px/1 system-ui, sans-serif;
+  color: #111;
+  cursor: pointer;
+  scale: 1;
+}
+.press-buttons button:active { scale: 1.16; }
+@media (prefers-reduced-motion: no-preference) {
+  .press-buttons button { transition: scale var(--press-out); }
+  .press-buttons button:active { transition: scale var(--press-in); }
+}

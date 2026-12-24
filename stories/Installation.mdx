@@ -1,0 +1,42 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="Docs/Installation" />
+
+# Installation
+
+```sh
+pnpm add liquid-glazz
+# or
+npm install liquid-glazz
+# or
+yarn add liquid-glazz
+```
+
+## Prereleases
+
+```sh
+pnpm add liquid-glazz@beta
+```
+
+This installs the latest snapshot of the `develop` branch. Its API may change before the next stable release. What a version number promises is in the README's [Versioning](https://github.com/BYKHD/liquid-glazz#versioning) section.
+
+## Requirements
+
+- React 18 or later (`react` is a peer dependency, `>=18`). The package has no runtime dependencies.
+- Safari 26 or later (macOS and iOS), or a current Chromium browser. Firefox is not a target.
+
+## Import the stylesheet
+
+The components need one plain CSS file. Import it once, at your app's entry:
+
+```tsx
+import "liquid-glazz/style.css";
+```
+
+## Import the components
+
+```tsx
+import { GlassBackdrop, GlassGroup, Glass, GlassLoupe } from "liquid-glazz";
+```
+
+The package is ESM only and ships its own type declarations. It is safe to server-render: nothing touches `window` or `document` at import time, the first paint is frost, and refraction starts on the client.

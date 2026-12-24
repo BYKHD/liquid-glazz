@@ -1,0 +1,48 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="Docs/Introduction" />
+
+# liquid-glazz
+
+liquid-glazz is a React library that reproduces Apple's Liquid Glass material on the web. Put glass controls over your own live page content, such as a sticky button bar, and the glass bends the page scrolling beneath it.
+
+## What it does
+
+- **Refracts live HTML.** The glass bends the real content behind it: text, images and layout, while it scrolls and changes. It is not a screenshot or a canvas.
+- **Merges shapes.** Controls in one glass group share one material. When they come closer than the group's spacing, they melt into one shape, and the bend and highlight follow the edge of the combined shape.
+- **Keeps controls real.** Every glass control is your own HTML element (a `button`, a link, an input). Focus, keyboard, names and semantics stay native. The glass layers are decorative, hidden from assistive technology and inert.
+- **Follows the user's settings.** Reduced transparency shows frost instead of refraction, and forced colours show a solid surface in system colours. Both switch live.
+
+## How it works
+
+Each glass shape is a signed distance field. Shapes in a group merge with a smooth union, and the field produces a displacement map and a highlight map that drive an SVG filter. No browser lets WebGL read live DOM, so the filter is what bends the page. It reaches the page by one of these **delivery paths**:
+
+<table>
+  <thead><tr><th>Path</th><th>Where</th><th>How</th></tr></thead>
+  <tbody>
+    <tr><td><code>backdrop-filter</code></td><td>Chromium</td><td><code>backdrop-filter: url(#filter)</code> bends the real backdrop.</td></tr>
+    <tr><td><code>copy</code></td><td>WebKit (Safari)</td><td>WebKit drops <code>backdrop-filter: url()</code>, so the glass filters a clipped, patched copy of the content you mark with <code>GlassBackdrop</code>, kept in line as the page scrolls.</td></tr>
+    <tr><td><code>frost</code></td><td>Fallback</td><td>A plain blur with a lit rim, used under reduced transparency, after a failure script can observe, or when you force it.</td></tr>
+    <tr><td><code>solid</code></td><td>Forced colours</td><td>A surface in system colours.</td></tr>
+  </tbody>
+</table>
+
+The path is chosen by feature detection, never by user agent. The group element reports the path in use in its `data-glass-path` attribute.
+
+## Components
+
+<table>
+  <thead><tr><th>Component</th><th>Role</th></tr></thead>
+  <tbody>
+    <tr><td><code>GlassBackdrop</code></td><td>Marks the page content the glass may bend.</td></tr>
+    <tr><td><code>GlassGroup</code></td><td>One glass group: one surface, one material.</td></tr>
+    <tr><td><code>Glass</code></td><td>One member of a group: a real control with a glass shape.</td></tr>
+    <tr><td><code>GlassLoupe</code></td><td>A clear loupe over one control, shown while the host holds it.</td></tr>
+  </tbody>
+</table>
+
+## Browser support
+
+Safari 26 or later (macOS and iOS), or a current Chromium browser. Firefox is not a target.
+
+Next: [Installation](?path=/docs/docs-installation--docs), then [Usage](?path=/docs/docs-usage--docs). The glass variants and every prop are live under **Glass** in the sidebar.
