@@ -822,7 +822,7 @@ export const checks: Record<string, (d: Driver) => Promise<void>> = {
 // map's alpha halfway between the first two members. The transition runs for
 // `motion` ms, not the pilot's 350: how many steps decode in time depends on
 // the machine's load, and the check is of the behaviour, not the pacing.
-const motion = 1500;
+const motion = 4000;
 async function pilotMotion(d: Driver, then: "none" | "reverse" | "cancel") {
   await d.goto(`?pilot&path=copy&dur=${motion}`);
   await onCopy(d);
