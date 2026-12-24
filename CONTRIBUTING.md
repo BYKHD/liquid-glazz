@@ -46,6 +46,8 @@ Performance claims need a measured frame time on the engine in question. Safari 
 
 Branch from `develop` and open the pull request against it. Each one is squashed into a single commit.
 
+Four checks run on every pull request: `checks` (types, unit tests, the build, server rendering on React 19 and 18, and the docs build) and the visual suite on Chromium, WebKit and desktop Safari. Safari sets the pace, at about 9 minutes.
+
 If the change affects people who use the package, add a changeset: a Markdown file in `.changeset/` with any unused name.
 
 ```md
