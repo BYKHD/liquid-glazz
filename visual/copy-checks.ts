@@ -113,9 +113,7 @@ async function rgb(d: Driver, points: Array<[number, number]>) {
     const canvas = document.createElement("canvas");
     canvas.width = image.width;
     canvas.height = image.height;
-    // Kept off the GPU: on the M1 virtual machines that run the hosted checks,
-    // Safari cannot read an accelerated 2D canvas back.
-    const context = canvas.getContext("2d", { willReadFrequently: true })!;
+    const context = canvas.getContext("2d")!;
     context.drawImage(image, 0, 0);
     return points.map(([x, y]) => {
       const [r, g, b] = context.getImageData(Math.round(x * ratio), Math.round(y * ratio), 1, 1).data;
@@ -842,7 +840,7 @@ async function pilotMotion(d: Driver, then: "none" | "reverse" | "cancel") {
       const canvas = document.createElement("canvas");
       canvas.width = image.width;
       canvas.height = image.height;
-      const context = canvas.getContext("2d", { willReadFrequently: true })!; // As in rgb.
+      const context = canvas.getContext("2d")!;
       context.drawImage(image, 0, 0);
       const ratio = image.width / surface.width;
       return context.getImageData(Math.floor((at.x - surface.left) * ratio), Math.floor((at.y - surface.top) * ratio), 1, 1).data[3];

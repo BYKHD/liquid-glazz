@@ -23,7 +23,7 @@ export function Hazards() {
     <i className="hazard-animation" style={{ opacity: 0.8 }} />
     <canvas className="hazard-canvas" width="48" height="24" ref={canvas => {
       if (!canvas) return;
-      const ctx = canvas.getContext("2d", { willReadFrequently: true })!; // As in rgb (copy-checks.ts).
+      const ctx = canvas.getContext("2d")!;
       ctx.fillStyle = "red";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }} />

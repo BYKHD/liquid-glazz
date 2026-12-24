@@ -38,13 +38,14 @@ jobs:
           node -p '"React " + require("react").version' | tee /dev/stderr | grep -q '^React 18\.'
           pnpm check:node
 
+  # Desktop Safari is left out: on the hosted M1 Macs its screenshots come back blank. Run it locally before a release.
   visual:
     runs-on: macos-26
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        project: [chromium, webkit, safari]
+        project: [chromium, webkit]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -55,8 +56,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - if: matrix.project != 'safari'
-        run: pnpm exec playwright install ${{ matrix.project }}
+      - run: pnpm exec playwright install ${{ matrix.project }}
       # Without it, Tab skips buttons in WebKit.
       - name: Turn on keyboard navigation
         run: defaults write -g AppleKeyboardUIMode -int 2
