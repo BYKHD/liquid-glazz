@@ -40,11 +40,11 @@ export interface GlassLoupeProps extends HostProps {
    * Each is one curve around the whole rim. */
   bend?: LoupeProfile;
   /** Whether the held rim splits colour (default true), as Apple's tab-bar lens does. Its
-   * switch thumb does not. `false` also keeps the foreground unsplit and sharp. */
+   * switch thumb and slider knob do not. `false` also keeps the foreground unsplit and sharp. */
   split?: boolean;
   /** How much a hold grows the member, as [width, height] multiples of its layout size.
    * Defaults to Apple's held tab-bar lens, [1.214, 1.352]. Apple's switch thumb grows
-   * [1.57, 1.6] and its slider knob [1.56, 1.55]. Values that are not finite and positive fall back to the default. */
+   * [1.57, 1.6] and its slider knob [1.53, 1.55]. Values that are not finite and positive fall back to the default. */
   heldScale?: readonly [width: number, height: number];
   /** Decoration drawn inside the loupe above its glass, with a bend of its own.
    * It is laid out in the member's box at the page's scale, so it lines up with what lies

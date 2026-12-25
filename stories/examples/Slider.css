@@ -1,7 +1,8 @@
 .slider { position: relative; height: 40px; }
-.slider-track { margin-top: 17px; height: 6px; border-radius: 3px; overflow: hidden; background: #d5d9e0; }
-.slider-fill { height: 6px; background: #0a84ff; }
-.slider-loupe { position: absolute; inset: 0; pointer-events: none; }
+.slider-track { margin-top: 17px; height: 6px; border-radius: 3px; overflow: hidden; background: rgb(0 0 0 / 10%); }
+.slider-fill { height: 6px; border-radius: 3px; background: #0088ff; }
+/* The knob draws the shadow, not the loupe. */
+.slider-loupe { position: absolute; inset: 0; pointer-events: none; --glass-loupe-shadow: none; }
 .slider-knob {
   position: absolute;
   left: 0;
@@ -9,12 +10,19 @@
   height: 24px;
   border-radius: 999px;
   background: #fff;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+  /* The first shadow pairs with the held shade, so the two fade into each other. */
+  box-shadow: inset 0 0 transparent, 0 1px 4px rgb(0 0 0 / 25%);
   transition: background-color 200ms linear, box-shadow 200ms linear;
 }
 /* liquid-glazz sets data-glass-loupe to "held", then to "leaving" for the 200 ms in which the
-   glass fades out: the white knob fades back in over it. */
-.slider-knob[data-glass-loupe="held"] { background: transparent; box-shadow: none; transition-duration: 100ms; }
+   glass fades out: the white knob fades back in over it. Held, Apple's knob lightens what it
+   shows by a tenth, shades its top and ends, and casts a shadow below itself only (iOS 27.0).
+   The knob is drawn 1.5 times this size then, shadows included. */
+.slider-knob[data-glass-loupe="held"] {
+  background: rgb(255 255 255 / 10%);
+  box-shadow: inset 0 3.75px 3.75px 4.4px rgb(0 0 0 / 8.5%), 0 5px 3.2px rgb(0 0 0 / 7.5%);
+  transition-duration: 100ms;
+}
 /* With Reduce Motion the glass keeps its held size while it fades, so the knob waits for its own. */
 @media (prefers-reduced-motion: reduce) { .slider-knob[data-glass-loupe="leaving"] { background: transparent; box-shadow: none; } }
 .slider:has(input:focus-visible) .slider-knob { outline: 2px solid #0a7aff; outline-offset: 2px; }
