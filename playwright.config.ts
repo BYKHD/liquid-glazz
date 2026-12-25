@@ -3,6 +3,8 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./visual",
   testMatch: "*.pw.ts",
+  // One set of images: the pictured scenes hold no text, so macOS and Linux draw them alike.
+  snapshotPathTemplate: "{testDir}/{testFileName}-snapshots/{arg}{ext}",
   projects: [
     { name: "chromium", use: { browserName: "chromium" }, testMatch: ["glass.pw.ts", "copy.pw.ts", "fallback.pw.ts", "wide-gamut.pw.ts"] },
     { name: "webkit", use: { browserName: "webkit" }, testMatch: ["copy.pw.ts", "fallback.pw.ts"] },
