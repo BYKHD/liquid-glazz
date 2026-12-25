@@ -1303,6 +1303,23 @@ checks["the loupe splits a vertical line along its rim and reduces the span with
   }
 };
 
+checks["a loupe without the colour split bends the line and keeps it grey, and a host can replace its shadow"] = async d => {
+  for (const path of d.engine === "chromium" ? ["copy", "backdrop-filter"] : ["copy"]) {
+    await d.motion?.(false);
+    await d.goto(`?loupe&splitprobe&nosplit&path=${path}&resolution=1` + (d.motion ? "" : "&testmotion=allow"));
+    await until(() => d.evaluate(() => document.querySelector<HTMLElement>(".loupe-knob")?.style.scale),
+      value => value === "1.214 1.352", "settled held size");
+    await until(() => d.evaluate(() => document.querySelector("#drag-track")!.querySelectorAll("feDisplacementMap").length),
+      count => count === 1, "only the bend, with motion allowed");
+    await frames(d);
+    for (const row of await colourOrder(d)) assert.ok(row.contrast < 6, `${path}: colour at the rim: ${JSON.stringify(row)}`);
+    const shadow = () => d.evaluate(() => getComputedStyle(document.querySelector("#drag-track > [data-glass-surface]")!, "::after").boxShadow);
+    assert.match(await shadow(), /rgba\(0, 0, 0, 0\.14\)/, "the lift shadow by default");
+    await d.evaluate(() => document.querySelector<HTMLElement>("#drag-track")!.style.setProperty("--glass-loupe-shadow", "none"));
+    assert.equal(await shadow(), "none", "the host's shadow");
+  }
+};
+
 checks["a warm loupe draws on its first held frame and squashes in both directions without building maps"] = async d => {
   await d.motion?.(false);
   for (const path of d.engine === "chromium" ? ["copy", "backdrop-filter"] : ["copy"]) {

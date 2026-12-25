@@ -3,19 +3,20 @@ import { GlassBackdrop, GlassLoupe, type GlassGroupProps, type GlassLoupeProps }
 import "./Switch.css";
 
 // A switch whose thumb turns to clear glass while pressed and follows a drag along the
-// track. A native checkbox with the switch role on top owns the toggle, the keyboard and
+// track. As through Apple's, the track looks smaller inside the glass, with no colour
+// split. A native checkbox with the switch role on top owns the toggle, the keyboard and
 // the semantics.
 
 const TRACK_W = 63;
 const THUMB_W = 37;
 const INSET = 2;
 const OFF_X = INSET, ON_X = TRACK_W - THUMB_W - INSET;
-// Apple's held switch thumb grows from 37 × 24 to about 57.7 × 37.3 pt (iOS 26.2).
-const HELD_SCALE = [1.56, 1.55] as const;
+// Apple's held switch thumb grows from 37 × 24 to about 58 × 38.4 pt (iOS 27.0).
+const HELD_SCALE = [1.57, 1.6] as const;
 // Travel in CSS px before a press counts as a drag rather than a tap.
 const SLOP = 3;
 
-export function Switch({ deliveryPath, resolution, bend = "bevel" }:
+export function Switch({ deliveryPath, resolution, bend = "fold" }:
   Pick<GlassGroupProps, "deliveryPath" | "resolution"> & Pick<GlassLoupeProps, "bend">) {
   const [on, setOn] = useState(false);
   const [held, setHeld] = useState(false);
@@ -54,7 +55,7 @@ export function Switch({ deliveryPath, resolution, bend = "bevel" }:
     <label className="switch" style={{ width: TRACK_W }}>
       {/* On WebKit a loupe shows only marked content, so the track is a backdrop too. */}
       <GlassBackdrop className="switch-track" data-on={shownOn ? "" : undefined} />
-      <GlassLoupe held={held} heldScale={HELD_SCALE} bend={bend} className="switch-loupe" deliveryPath={deliveryPath} resolution={resolution}>
+      <GlassLoupe held={held} heldScale={HELD_SCALE} bend={bend} split={false} className="switch-loupe" deliveryPath={deliveryPath} resolution={resolution}>
         <div className="switch-thumb" data-dragging={dragX === null ? undefined : ""}
           style={{ width: THUMB_W, translate: `${dragX ?? (on ? ON_X : OFF_X)}px` }} />
       </GlassLoupe>

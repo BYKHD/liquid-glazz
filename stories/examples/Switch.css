@@ -1,7 +1,8 @@
-.switch { position: relative; display: block; height: 28px; }
+.switch { position: relative; display: block; height: 28px; --travel: 300ms; --fade: 200ms; }
 .switch-track { height: 28px; border-radius: 999px; background: #c7c7cc; transition: background-color 200ms; }
 .switch-track[data-on] { background: #34c759; }
-.switch-loupe { position: absolute; inset: 0; pointer-events: none; }
+/* The thumb draws the shadow, not the loupe. */
+.switch-loupe { position: absolute; inset: 0; pointer-events: none; --glass-loupe-shadow: none; }
 .switch-thumb {
   position: absolute;
   left: 0;
@@ -9,13 +10,26 @@
   height: 24px;
   border-radius: 999px;
   background: #fff;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 20%);
-  transition: translate 300ms cubic-bezier(0.3, 1.4, 0.5, 1);
+  /* The first shadow pairs with the held shade, so the two fade into each other. */
+  box-shadow: inset 0 0 transparent, 0 1px 4px rgb(0 0 0 / 20%);
+  transition: translate var(--travel) cubic-bezier(0.3, 1.4, 0.5, 1), background-color var(--fade) linear, box-shadow var(--fade) linear;
 }
-/* liquid-glazz sets data-glass-loupe while the loupe is held or leaving. */
-.switch-thumb[data-glass-loupe] { background: transparent; box-shadow: none; }
+/* liquid-glazz sets data-glass-loupe to "held", then to "leaving" for the 200 ms in which the
+   glass fades out: the white thumb fades back in over it. Held, Apple's thumb lightens what it
+   shows by a tenth, shades its top and ends, and casts a shadow below itself only (iOS 27.0).
+   The thumb is drawn 1.6 times this size then, shadows included. */
+.switch-thumb[data-glass-loupe="held"] {
+  --fade: 100ms;
+  background: rgb(255 255 255 / 10%);
+  box-shadow: inset 0 3.75px 3.75px 4.4px rgb(0 0 0 / 8.5%), 0 5px 3.2px rgb(0 0 0 / 7.5%);
+}
 /* While dragged the thumb follows the pointer directly. */
-.switch-thumb[data-dragging] { transition: none; }
+.switch-thumb[data-dragging] { --travel: 0s; }
 .switch:has(input:focus-visible) .switch-thumb { outline: 2px solid #0a7aff; outline-offset: 2px; }
 .switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; touch-action: pan-y; }
-@media (prefers-reduced-motion: reduce) { .switch-thumb, .switch-track { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .switch { --travel: 0s; }
+  .switch-track { transition: none; }
+  /* The glass keeps its held size while it fades, so the thumb waits for its own. */
+  .switch-thumb[data-glass-loupe="leaving"] { background: transparent; box-shadow: none; }
+}

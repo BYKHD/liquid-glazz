@@ -35,12 +35,16 @@ const noMembers: HTMLElement[] = [];
 
 export interface GlassLoupeProps extends HostProps {
   held?: boolean;
-  /** An inward bevel for knobs (default), or a fold over a glass bar or track.
+  /** An inward bevel for a slider's knob (default), or a fold for a tab bar's lens or a
+   * switch's thumb, which shows the bar or track beneath it smaller.
    * Each is one curve around the whole rim. */
   bend?: LoupeProfile;
+  /** Whether the held rim splits colour (default true), as Apple's tab-bar lens does. Its
+   * switch thumb does not. `false` also keeps the foreground unsplit and sharp. */
+  split?: boolean;
   /** How much a hold grows the member, as [width, height] multiples of its layout size.
-   * Defaults to Apple's held tab-bar lens, [1.214, 1.352]. Apple's switch thumb
-   * and slider knob grow [1.56, 1.55]. Values that are not finite and positive fall back to the default. */
+   * Defaults to Apple's held tab-bar lens, [1.214, 1.352]. Apple's switch thumb grows
+   * [1.57, 1.6] and its slider knob [1.56, 1.55]. Values that are not finite and positive fall back to the default. */
   heldScale?: readonly [width: number, height: number];
   /** Decoration drawn inside the loupe above its glass, with a bend of its own.
    * It is laid out in the member's box at the page's scale, so it lines up with what lies
@@ -57,12 +61,12 @@ export interface GlassLoupeProps extends HostProps {
   resolution?: Resolution;
 }
 
-type LoupeProps = { loupe?: LoupeState | "rest"; bend?: LoupeProfile; foreground?: ReactNode; foregroundBend?: number; foregroundBlur?: number;
+type LoupeProps = { loupe?: LoupeState | "rest"; bend?: LoupeProfile; colourSplit?: boolean; foreground?: ReactNode; foregroundBend?: number; foregroundBlur?: number;
   heldScale?: readonly [number, number] };
 
 // asChild slots the group onto the track. The track's child is still the member.
 export const GlassLoupe = forwardRef<HTMLElement, GlassLoupeProps>(function GlassLoupe(
-  { held = false, bend = "bevel", heldScale, foreground, foregroundBend = 0.2, foregroundBlur = 1.5, asChild, children, ...props }, ref,
+  { held = false, bend = "bevel", split = true, heldScale, foreground, foregroundBend = 0.2, foregroundBlur = 1.5, asChild, children, ...props }, ref,
 ) {
   const parent = useContext(MemberContext);
   const [state, setState] = useState<LoupeState>(held ? "held" : undefined);
@@ -78,7 +82,7 @@ export const GlassLoupe = forwardRef<HTMLElement, GlassLoupeProps>(function Glas
   if (!isValidElement(child) || typeof child.type === "symbol")
     throw new Error("GlassLoupe requires a single child element as its member");
   const member = <Glass asChild data-glass-loupe={next}>{child}</Glass>;
-  return <Group {...props} asChild={asChild} ref={ref} loupe={next ?? "rest"} bend={bend} heldScale={heldScale} variant="clear"
+  return <Group {...props} asChild={asChild} ref={ref} loupe={next ?? "rest"} bend={bend} colourSplit={split} heldScale={heldScale} variant="clear"
     foreground={foreground} foregroundBend={foreground == null ? undefined : foregroundBend} foregroundBlur={foregroundBlur}>
     {track ? cloneElement(track, undefined, member) : member}
   </Group>;
@@ -89,7 +93,7 @@ export const GlassGroup = forwardRef<HTMLElement, GlassGroupProps>(function Glas
 });
 
 const Group = forwardRef<HTMLElement, GlassGroupProps & LoupeProps>(function Group(
-  { loupe, bend, heldScale, foreground, foregroundBend, foregroundBlur, spacing = 8, variant = "regular", scheme, deliveryPath = "auto", resolution = "auto", ...props }, ref,
+  { loupe, bend, colourSplit, heldScale, foreground, foregroundBend, foregroundBlur, spacing = 8, variant = "regular", scheme, deliveryPath = "auto", resolution = "auto", ...props }, ref,
 ) {
   const [group, setGroup] = useState<HTMLElement | null>(null);
   const [members, setMembers] = useState<HTMLElement[]>(noMembers);
@@ -117,7 +121,7 @@ const Group = forwardRef<HTMLElement, GlassGroupProps & LoupeProps>(function Gro
   }, []);
   const [failedCopies] = useState(() => new WeakSet<HTMLElement>());
   const [drawing] = useState<LoupeDrawing | undefined>(() => loupe ? { width: 0, height: 0, progress: 0, distance: 0, trimX: 0, trimY: 0 } : undefined);
-  const split = !!environment.refract && showsSplit(loupe, environment.reducedMotion) && !experiments.disableSplit;
+  const split = !!colourSplit && !!environment.refract && showsSplit(loupe, environment.reducedMotion) && !experiments.disableSplit;
   const { box, ready, rim, overlay, failed } = useGroupSurface(group, members,
     Number.isFinite(spacing) ? Math.max(0, spacing) : 8, environment.refract,
     environment.refract === "copy" ? resolution : "auto", identity, report, clear, loupe ? surfaceNode : undefined, drawing, bend, foregroundBend,

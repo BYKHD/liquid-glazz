@@ -94,7 +94,7 @@ function LoupeFixture() {
       </GlassGroup>
       <GlassLoupe className="loupe-track" held deliveryPath={deliveryPath} resolution={resolution}><div className="loupe-knob" /></GlassLoupe>
     </>}
-    {!query.has("withoutLoupe") && <GlassLoupe asChild held={held} deliveryPath={deliveryPath} resolution={resolution}>
+    {!query.has("withoutLoupe") && <GlassLoupe asChild held={held} split={!query.has("nosplit")} deliveryPath={deliveryPath} resolution={resolution}>
       <div className="loupe-track" id="drag-track"><button className="loupe-knob" onClick={() => setHeld(!held)} /></div>
     </GlassLoupe>}
   </>;

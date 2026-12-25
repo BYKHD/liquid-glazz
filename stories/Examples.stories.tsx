@@ -120,6 +120,6 @@ export const SwitchExample: BendStory = {
   ...bendStory(example(Switch, "Switch", switchCode, switchCss,
     "Press the thumb: it lifts and turns to clear glass over the track; release to toggle, or drag it along the track and release on either side. "
     + "Space toggles from the keyboard, with no loupe. "
-    + "`bend` compares a knob's inward bevel with the tab fold."),
-    "The thumb's bend while held.", "bevel"),
+    + "`bend` compares the fold, which shrinks the track as Apple's does, with a slider knob's inward bevel."),
+    "The thumb's bend while held."),
 };
