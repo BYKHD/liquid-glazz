@@ -81,15 +81,15 @@ test("lift overshoots, settles at the held size, and unlifts critically through 
   expect(exit.at(-1)).toBeGreaterThanOrEqual(0);
 });
 
-test.each([1, -1])("a signed drag (%i) deforms, swings once on stopping, and settles", direction => {
+test.each([1, -1])("a drag (%i) flattens, swings tall once on stopping, and settles", direction => {
   const motion = createLoupeLift();
   const run = (v: number, frames: number) => Array.from({ length: frames }, () =>
     advanceLoupe(motion, "held", false, v * direction, 1 / 120));
   const held = run(0, 120).at(-1)!;
   const drag = run(1200, 30).at(-1)!;
-  expect((drag.x - held.x) * direction).toBeGreaterThan(0.05);
-  expect((held.y - drag.y) * direction).toBeGreaterThan(0.15);
-  const exit = run(0, 240).map(s => direction * (s.y - held.y));
+  expect(drag.x - held.x).toBeGreaterThan(0.05);
+  expect(held.y - drag.y).toBeGreaterThan(0.15);
+  const exit = run(0, 240).map(s => s.y - held.y);
   expect(Math.max(...exit)).toBeGreaterThan(0.1);
   // Count visible excursions beyond 2% into the opposite shape.
   expect(exit.filter((v, i) => v > 0.02 && (exit[i - 1] ?? 0) <= 0.02)).toHaveLength(1);
@@ -99,17 +99,14 @@ test.each([1, -1])("a signed drag (%i) deforms, swings once on stopping, and set
 
 test("extreme motion reaches both squash limits and fits the warm maps", () => {
   const motion = createLoupeLift(), built = loupeMapScale();
-  for (const direction of [1, -1]) {
-    const samples = Array.from({ length: 90 }, () => {
-      const size = advanceLoupe(motion, "held", false, direction * 1e7, 1 / 120);
-      expect(size.x).toBeLessThan(built.x);
-      expect(size.y).toBeLessThan(built.y);
-      return motion.squash.position;
-    });
-    expect(Math.min(...samples)).toBeGreaterThanOrEqual(-0.3);
-    expect(Math.max(...samples)).toBeLessThanOrEqual(0.32);
-    expect(samples).toContain(direction === 1 ? 0.32 : -0.3);
-  }
+  const samples = [1e7, 0].flatMap(v => Array.from({ length: 90 }, () => {
+    const size = advanceLoupe(motion, "held", false, v, 1 / 120);
+    expect(size.x).toBeLessThan(built.x);
+    expect(size.y).toBeLessThan(built.y);
+    return motion.squash.position;
+  }));
+  expect(Math.min(...samples)).toBe(-0.3);
+  expect(Math.max(...samples)).toBe(0.32);
 });
 
 test("Reduce Motion takes held size immediately and holds it through the fade, without squash", () => {

@@ -1320,7 +1320,7 @@ checks["a loupe without the colour split bends the line and keeps it grey, and a
   }
 };
 
-checks["a warm loupe draws on its first held frame and squashes in both directions without building maps"] = async d => {
+checks["a warm loupe draws on its first held frame and squashes alike in both directions without building maps"] = async d => {
   await d.motion?.(false);
   for (const path of d.engine === "chromium" ? ["copy", "backdrop-filter"] : ["copy"]) {
     await d.goto(`?loupe&rest&splitprobe&testmotion=allow&path=${path}&resolution=1`);
@@ -1372,18 +1372,18 @@ checks["a warm loupe draws on its first held frame and squashes in both directio
         const drag = async (direction: number) => {
           const origin = parseFloat(knob.style.translate) || 0;
           const start = await frame();
-          let peak = size();
-          for (let now = start; now - start < 200;) {
+          let flat = size(), tall = flat;
+          for (let now = start; now - start < 1400;) {
             now = await frame();
-            knob.style.translate = `${origin + direction * (now - start)}px`;
+            // Move for 200 ms, then stop for long enough to settle.
+            knob.style.translate = `${origin + direction * Math.min(now - start, 200)}px`;
             const drawn = size();
-            if ((drawn.h - peak.h) * direction < 0) peak = drawn;
+            if (drawn.h < flat.h) flat = drawn;
+            if (drawn.h > tall.h) tall = drawn;
           }
-          return peak;
+          return { flat, tall };
         };
         const right = await drag(1);
-        const released = await frame();
-        while (await frame() - released < 1200);
         const left = await drag(-1);
         return { rest, first, held, right, left, builds, decodes, sameFilter: filter === track.querySelector("filter"),
           sameCopy: copy === track.querySelector("[data-glass-lens]")?.querySelector("[data-glass-copy]") };
@@ -1400,9 +1400,11 @@ checks["a warm loupe draws on its first held frame and squashes in both directio
     assert.match(result.first.filter, /url\(/);
     assert.ok(result.first.bend > 0 && result.first.span > 0, JSON.stringify(result.first));
     assert.ok(Math.abs(result.held.w - 180 * 1.214) < 0.02 && Math.abs(result.held.h - 160 * 1.352) < 0.02, JSON.stringify(result));
-    assert.ok(result.right.w > result.held.w * 1.03 && result.right.h < result.held.h * 0.95, JSON.stringify(result));
-    assert.ok(result.left.w < result.held.w * 0.97 && result.left.h > result.held.h * 1.05, JSON.stringify(result));
-    for (const { bend } of [result.right, result.left])
+    for (const { flat, tall } of [result.right, result.left]) {
+      assert.ok(flat.w > result.held.w * 1.03 && flat.h < result.held.h * 0.95, JSON.stringify(result));
+      assert.ok(tall.w < result.held.w * 0.97 && tall.h > result.held.h * 1.05, JSON.stringify(result));
+    }
+    for (const { bend } of [result.right.flat, result.right.tall, result.left.flat, result.left.tall])
       assert.ok(Math.abs(bend / result.held.bend - 1) < 0.08, `a squashed lens keeps the held bend: ${JSON.stringify(result)}`);
     assert.equal(result.builds, 0);
     assert.equal(result.decodes, 0);
