@@ -1,6 +1,6 @@
 {
   "name": "liquid-glazz",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Apple's Liquid Glass material for React: glass controls that bend the live page beneath them, in Chromium and Safari.",
   "license": "MIT",
   "repository": {
