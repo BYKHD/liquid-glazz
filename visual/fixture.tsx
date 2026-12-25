@@ -15,6 +15,7 @@ const value = query.get("resolution");
 const resolution = value === null || value === "auto" ? "auto" : Number(value);
 // The variant shown when the group is not identity.
 const variant = query.get("variant") === "clear" ? "clear" : "regular";
+const tint = query.get("tint") ?? undefined;
 const schemeProp = scheme === "light" || scheme === "dark" ? scheme : undefined;
 // `?probe` is the refraction stripe, the default the grid.
 const backdrop = query.has("probe") ? "probe" : "grid";
@@ -107,7 +108,7 @@ function Fixture() {
   const member = useRef<HTMLElement>(null);
   const group = (
     <GlassGroup asChild variant={identity ? "identity" : shown} deliveryPath={deliveryPath} resolution={resolution}
-      scheme={schemeProp}>
+      scheme={schemeProp} tint={tint}>
       <section aria-label="Glass group">
         <Glass asChild ref={member} className="member" onClick={() => setIdentity(old => !old)}>
           <button type="button" aria-label="Toggle glass" className="capsule"

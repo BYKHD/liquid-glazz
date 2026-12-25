@@ -1,4 +1,5 @@
 import type { Member } from "./field";
+import type { Colour } from "./tint";
 
 export type LoupeProfile = "fold" | "bevel";
 
@@ -23,6 +24,8 @@ export interface GroupShape {
   bend?: LoupeBend | [shift: number, bevel: number];
   /** A held loupe's foreground bend: a bevel as shares of the smallest side. */
   foreground?: [shift: number, bevel: number];
+  /** Light glass's tint, which its outline takes. */
+  tint?: Colour;
 }
 
 // Boxes measured under a transform differ in their last bits from frame to
@@ -32,7 +35,7 @@ export interface GroupShape {
 const round = (v: number) => Math.round(v * 100) / 100;
 
 export function groupBox(boxes: Member[], spacing: number, density: number, clear = false, bend?: GroupShape["bend"],
-  foreground?: GroupShape["foreground"]) {
+  foreground?: GroupShape["foreground"], tint?: Colour) {
   const visible = boxes.filter(box => box.w > 0 && box.h > 0);
   if (!visible.length) return null;
   // A smooth union can extend beyond its members by spacing / 4. Leave a
@@ -48,6 +51,7 @@ export function groupBox(boxes: Member[], spacing: number, density: number, clea
     ...(clear && { clear: true as const }),
     ...(bend && { bend }),
     ...(foreground && { foreground }),
+    ...(tint && { tint }),
   };
   return { left, top, shape, key: JSON.stringify(shape) };
 }

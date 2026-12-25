@@ -1175,6 +1175,28 @@ checks["a loupe copies each overlapping group in DOM order and excludes other lo
   await until(copied, values => JSON.stringify(values) === JSON.stringify(labels), "first group returned under second");
 };
 
+// What Apple's glass tinted (0, 136, 255) shows over flat pages on iOS 27.0.
+const tinted: Record<string, Array<[page: string, shown: number[]]>> = {
+  "scheme=light": [["#000", [0, 106, 206]], ["#c0c0c0", [0, 129, 243]], ["#fff", [0, 136, 254]]],
+  "scheme=dark": [["#000", [0, 136, 255]], ["#c0c0c0", [25, 145, 250]], ["#fff", [29, 147, 250]]],
+  "variant=clear&scheme=light": [["#000", [0, 81, 166]], ["#c0c0c0", [0, 126, 239]]],
+};
+export async function checkTint(d: Driver, path: "backdrop-filter" | "copy") {
+  for (const [look, pages] of Object.entries(tinted)) {
+    // A custom property, set after the group mounted, as a theme switch does.
+    await d.goto(`?${look}&path=${path}&tint=var(--accent, red)`);
+    await until(() => d.evaluate(() => document.querySelector("[data-glass-group]")?.getAttribute("data-glass-path")), value => value === path, path);
+    await d.evaluate(() => document.documentElement.style.setProperty("--accent", "rgb(0 136 255)"));
+    const m = await member(d);
+    for (const [page, shown] of pages) {
+      await d.evaluate(page => { document.querySelector("main")!.style.background = page; }, page);
+      await until(() => rgb(d, [[m.x, m.y]]), ([pixel]) => shown.every((v, c) => Math.abs(pixel[c] - v) <= 4), `${look} over ${page}, Apple's ${shown}`);
+    }
+  }
+}
+
+checks["a tint shows Apple's colours, follows how bright the page is and follows its custom property"] = d => checkTint(d, "copy");
+
 export async function checkNativeBar(d: Driver) {
   for (const path of ["backdrop-filter", "copy"]) {
     await d.goto(`?loupe&nativebar&path=${path}`);

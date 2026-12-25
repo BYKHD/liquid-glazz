@@ -16,6 +16,10 @@ export interface GlassGroupProps extends HostProps {
   deliveryPath?: DeliveryPath;
   resolution?: Resolution;
   scheme?: Scheme;
+  /** Colours the glass, for a main action or a selected state. Any CSS colour, `var()` included.
+   * One tint per group: it follows how bright the page beneath is, as Apple's does. Its alpha
+   * mixes it with the untinted glass. */
+  tint?: string;
 }
 
 const MemberContext = createContext<RefCallback<HTMLElement> | null>(null);
@@ -93,7 +97,7 @@ export const GlassGroup = forwardRef<HTMLElement, GlassGroupProps>(function Glas
 });
 
 const Group = forwardRef<HTMLElement, GlassGroupProps & LoupeProps>(function Group(
-  { loupe, bend, colourSplit, heldScale, foreground, foregroundBend, foregroundBlur, spacing = 8, variant = "regular", scheme, deliveryPath = "auto", resolution = "auto", ...props }, ref,
+  { loupe, bend, colourSplit, heldScale, foreground, foregroundBend, foregroundBlur, spacing = 8, variant = "regular", scheme, tint, deliveryPath = "auto", resolution = "auto", ...props }, ref,
 ) {
   const [group, setGroup] = useState<HTMLElement | null>(null);
   const [members, setMembers] = useState<HTMLElement[]>(noMembers);
@@ -108,7 +112,7 @@ const Group = forwardRef<HTMLElement, GlassGroupProps & LoupeProps>(function Gro
   const identity = variant === "identity";
   const clear = variant === "clear";
   const [surfaceNode, setSurfaceNode] = useState<HTMLDivElement | null>(null);
-  const environment = useEnvironment(group, deliveryPath, scheme, surfaceNode);
+  const environment = useEnvironment(group, deliveryPath, scheme, surfaceNode, tint);
   const copyLoupe = !!loupe && environment.refract === "copy";
   useLayoutEffect(() => {
     if (copyLoupe && members[0]) return registerLoupe(members[0]);
@@ -125,7 +129,8 @@ const Group = forwardRef<HTMLElement, GlassGroupProps & LoupeProps>(function Gro
   const { box, ready, rim, overlay, failed } = useGroupSurface(group, members,
     Number.isFinite(spacing) ? Math.max(0, spacing) : 8, environment.refract,
     environment.refract === "copy" ? resolution : "auto", identity, report, clear, loupe ? surfaceNode : undefined, drawing, bend, foregroundBend,
-    heldScale?.every(n => Number.isFinite(n) && n > 0) ? heldScale : undefined);
+    heldScale?.every(n => Number.isFinite(n) && n > 0) ? heldScale : undefined,
+    environment.scheme === "light" ? environment.tint : undefined);
   const id = `glass-${useId()}-${ready?.revision ?? 0}`;
   const path = identity ? undefined : environment.solid ? "solid" : ready?.path ?? "frost";
   const copy = path === "copy";
@@ -163,6 +168,7 @@ const Group = forwardRef<HTMLElement, GlassGroupProps & LoupeProps>(function Gro
   const surface = identity ? null : (
     <div ref={setSurfaceNode} data-glass-surface="" data-glass-loupe-surface={loupe}
       data-glass-loupe-copy={isLoupe && environment.refract === "copy" && !failed ? "" : undefined} data-glass-multiple={multiple ? "" : undefined} data-glass-mapped={maps ? "" : undefined} aria-hidden="true" {...inertProps} style={{
+      color: tint,
       transitionDuration: loupe === "leaving" ? exitMs + "ms" : undefined,
       left: isLoupe ? undefined : box?.left, top: isLoupe ? undefined : box?.top, width: isLoupe && shape ? `calc(${shape.width}px - 2 * var(--glass-loupe-trim-x, 0px))` : shape?.width,
       height: isLoupe && shape ? `calc(${shape.height}px - 2 * var(--glass-loupe-trim-y, 0px))` : shape?.height,
@@ -189,12 +195,13 @@ const Group = forwardRef<HTMLElement, GlassGroupProps & LoupeProps>(function Gro
           top: outset(images.sidePadY, "y"), height: `calc(${fullBox("y")} * ${1 + images.sidePadY / 50})` }} />}
       {ready && <svg width="0" height="0" aria-hidden="true" {...inertProps} focusable="false">
         <defs><GlassFilter key={id} id={id} maps={ready.maps} scheme={environment.scheme} copy={copy} share={share} clear={ready.clear} split={splitting} drawing={drawing}
-          foregroundBlur={blur} /></defs>
+          foregroundBlur={blur} tint={environment.tint} /></defs>
       </svg>}
     </div>
   );
   return <MemberContext.Provider value={register}>
-    <Host props={props} forwarded={ref} register={setGroup} firstChild={surface}
+    <Host props={tint === undefined ? props : { ...props, style: { "--glass-face": `color-mix(in srgb, ${tint} 80%, transparent)`, ...props.style } as CSSProperties }}
+      forwarded={ref} register={setGroup} firstChild={surface}
       attributes={{ "data-glass-group": "", "data-glass-path": path, "data-glass-resolution": copy ? String(share) : undefined,
         "data-glass-unmeasured": !identity && loupe !== "rest" && !box && !(isLoupe && environment.refract === "copy" && !failed) ? "" : undefined }} />
   </MemberContext.Provider>;

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "./test";
 
-import { checkNativeBar, playwright } from "./copy-checks";
+import { checkNativeBar, checkTint, playwright } from "./copy-checks";
 
 const group = "[data-glass-group]";
 const surface = "[data-glass-surface]";
@@ -196,6 +196,10 @@ test("the rim bends a live stripe, tracks its removal, and leaves outside pixels
   for (const [x, y] of [[200, 302], [200, 370], [20, 327], [48, 306]]) {
     expect(await redAt(page, bent, x, y)).toBe(await redAt(page, plain, x, y));
   }
+});
+
+test("a tint shows Apple's colours, follows how bright the page is and follows its custom property", async ({ page }) => {
+  await checkTint(playwright(page, "chromium"), "backdrop-filter");
 });
 
 test("three merged members on a text-free grid", async ({ page }) => {
