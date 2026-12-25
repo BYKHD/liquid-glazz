@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { GlassBackdrop, GlassLoupe, type GlassGroupProps, type GlassLoupeProps } from "liquid-glazz";
 import "./Switch.css";
 
@@ -13,6 +13,8 @@ const INSET = 2;
 const OFF_X = INSET, ON_X = TRACK_W - THUMB_W - INSET;
 // Apple's held switch thumb grows from 37 × 24 to about 58 × 38.4 pt (iOS 27.0).
 const HELD_SCALE = [1.57, 1.6] as const;
+// However short the tap, Apple's glass stays up for about this many ms from the touch (iOS 27.0).
+const MIN_HOLD = 220;
 // Travel in CSS px before a press counts as a drag rather than a tap.
 const SLOP = 3;
 
@@ -22,14 +24,17 @@ export function Switch({ deliveryPath, resolution, bend = "fold" }:
   const [held, setHeld] = useState(false);
   // The thumb's position while dragged; null when it sits at its state's end.
   const [dragX, setDragX] = useState<number | null>(null);
-  const press = useRef<{ pointerX: number; thumbX: number; dragged: boolean } | null>(null);
+  const press = useRef<{ at: number; pointerX: number; thumbX: number; dragged: boolean } | null>(null);
+  const release = useRef(0);
+  useEffect(() => () => clearTimeout(release.current), []);
   const swallowClick = useRef(false);
   const shownOn = dragX === null ? on : dragX > (OFF_X + ON_X) / 2;
 
   const down = (e: PointerEvent<HTMLInputElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
     swallowClick.current = false;
-    press.current = { pointerX: e.clientX, thumbX: on ? ON_X : OFF_X, dragged: false };
+    clearTimeout(release.current);
+    press.current = { at: performance.now(), pointerX: e.clientX, thumbX: on ? ON_X : OFF_X, dragged: false };
     setHeld(true);
   };
   const move = (e: PointerEvent<HTMLInputElement>) => {
@@ -43,8 +48,10 @@ export function Switch({ deliveryPath, resolution, bend = "fold" }:
   const up = (cancelled: boolean) => {
     const p = press.current;
     press.current = null;
-    setHeld(false);
-    if (!p?.dragged) return;
+    if (!p) return;
+    // Only the glass waits: the thumb sets off at once, so a tap's crosses while lifted.
+    release.current = window.setTimeout(() => setHeld(false), MIN_HOLD - (performance.now() - p.at));
+    if (!p.dragged) return;
     // A drag settles on the nearer end, and the click it ends must not toggle again.
     if (!cancelled) setOn(shownOn);
     swallowClick.current = !cancelled;

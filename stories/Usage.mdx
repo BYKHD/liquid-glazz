@@ -57,7 +57,7 @@ The library drives no motion of its own for groups. Move the members with your o
 
 ## 5. Add a loupe
 
-`GlassLoupe` is clear glass over one control that shows while you hold it. You own the gesture, the position and the keyboard; pass `held` while the loupe is held or dragged. The library lifts it, stretches it and splits colour as it moves, and fades it over 200 ms on release.
+`GlassLoupe` is clear glass over one control that shows while you hold it. You own the gesture, the position and the keyboard; pass `held` while the loupe is held or dragged. For a switch or a slider, keep it for at least 220 ms from the touch, as Apple does, so a quick tap still shows the glass. The library lifts it, stretches it and splits colour as it moves, and fades it over 200 ms on release.
 
 ```tsx
 <GlassLoupe held={dragging} className="track">
