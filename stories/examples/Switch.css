@@ -1,5 +1,6 @@
 .switch { position: relative; display: block; height: 28px; --travel: 300ms; --fade: 200ms; }
-.switch-track { height: 28px; border-radius: 999px; background: #c7c7cc; transition: background-color 200ms; }
+/* Off, Apple's track is see-through: over greys 64 and 192 and over white it reads within a level of this. */
+.switch-track { height: 28px; border-radius: 999px; background: rgb(60 60 67 / 30%); transition: background-color 200ms; }
 .switch-track[data-on] { background: #34c759; }
 /* The thumb draws the shadow, not the loupe. */
 .switch-loupe { position: absolute; inset: 0; pointer-events: none; --glass-loupe-shadow: none; }

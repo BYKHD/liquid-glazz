@@ -10,8 +10,12 @@
   border-radius: 999px;
   background: #fff;
   box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+  transition: background-color 200ms linear, box-shadow 200ms linear;
 }
-/* liquid-glazz sets data-glass-loupe while the loupe is held or leaving. */
-.slider-knob[data-glass-loupe] { background: transparent; box-shadow: none; }
+/* liquid-glazz sets data-glass-loupe to "held", then to "leaving" for the 200 ms in which the
+   glass fades out: the white knob fades back in over it. */
+.slider-knob[data-glass-loupe="held"] { background: transparent; box-shadow: none; transition-duration: 100ms; }
+/* With Reduce Motion the glass keeps its held size while it fades, so the knob waits for its own. */
+@media (prefers-reduced-motion: reduce) { .slider-knob[data-glass-loupe="leaving"] { background: transparent; box-shadow: none; } }
 .slider:has(input:focus-visible) .slider-knob { outline: 2px solid #0a7aff; outline-offset: 2px; }
 .slider input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
