@@ -26,6 +26,11 @@ const isFold = (bend: GroupShape["bend"]) => !!bend && !Array.isArray(bend) && b
 // Extend coverage half a point to either side and remove the interior. Work
 // in map pixels: CSS mask positions snap half-point offsets differently in
 // the two engines. This little image is built once with its shape.
+// Fitted over grey 128. Dark glass shades the page around it in proportion, as black ink does,
+// but light glass takes a fixed amount from it, about 80 levels at the sides whatever the page
+// (iOS 27.0). Ink cannot, so light glass's is thinned to suit the bright pages it sits on.
+// ponytail: 27 levels short of Apple's over grey 128, up to 15 over on white; exact needs a backdrop filter of its own.
+const lightInk = 0.62;
 function outline(doc: Document, coverage: MapImage, density: number, clear = false, fold = false) {
   const { width, height, data } = coverage;
   const offset = density / 2, pad = Math.ceil(density);
@@ -56,7 +61,7 @@ function outline(doc: Document, coverage: MapImage, density: number, clear = fal
         const up = (1 - fraction) * alpha(x, y - whole) + fraction * alpha(x, y - whole - 1);
         const down = (1 - fraction) * alpha(x, y + whole) + fraction * alpha(x, y + whole + 1);
         const cap = (fold ? 0.24 : 0.19) * Math.max(0, Math.max(up, down) - center);
-        light[p] = Math.round(255 * (Math.max(base, cap) + 0.82 * turn * Math.max(0, gy - gx)));
+        light[p] = Math.round(255 * lightInk * (Math.max(base, cap) + 0.82 * turn * Math.max(0, gy - gx)));
       }
     }
   }

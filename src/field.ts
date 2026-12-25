@@ -23,7 +23,7 @@ interface Sample {
   gy: number;
 }
 
-/** A member's corner radius and its continuous corner's span along each edge, both clamped to the box. */
+/** A member's corner radius and the span its corner has room for along both edges. */
 function corner(m: Member): { r: number; a: number } {
   const r = Math.min(m.r, m.w / 2, m.h / 2);
   return { r, a: r > 0 ? Math.min(CORNER_EXTENT * r, m.w / 2, m.h / 2) : 0 };
@@ -32,10 +32,12 @@ function corner(m: Member): { r: number; a: number } {
 /**
  * Distance to one continuous-corner rounded rectangle, with its gradient.
  *
- * The corner is a superellipse arc that spans `a` along each edge, where `a` is
- * 1.52866 r when the box has room and shrinks to r when it has not. Its exponent
- * is chosen so the arc always crosses the diagonal where a circle of radius r
- * would. At a = r the exponent is 2, so a capsule's ends are exact circles.
+ * Each half of the corner, on either side of its diagonal, is a superellipse arc that
+ * spans `a` along its edge, where `a` is 1.52866 r when the edge has room and shrinks to r
+ * when it has not. Its exponent is chosen so the arc always crosses the diagonal where a
+ * circle of radius r would, square to it, so the halves meet smoothly. At a = r the exponent
+ * is 2: a capsule's ends are exact circles that ease into its long sides, as Apple's do
+ * (within 0.4 pt on iOS 27.0, at heights of 44 to 100 pt).
  * Away from the outline the corner value is a first-order estimate (f / |∇f|).
  */
 function sampleMember(m: Member, px: number, py: number, out: Sample): void {
@@ -45,7 +47,8 @@ function sampleMember(m: Member, px: number, py: number, out: Sample): void {
   const sy = py < m.y + by ? -1 : 1;
   const qx = Math.abs(px - m.x - bx) - bx;
   const qy = Math.abs(py - m.y - by) - by;
-  const { r, a } = corner(m);
+  const r = Math.min(m.r, bx, by);
+  const a = Math.min(CORNER_EXTENT * r, qy > qx ? bx : by);
   const ux = r > 0 ? (qx + a) / a : 0;
   const uy = r > 0 ? (qy + a) / a : 0;
 
@@ -59,6 +62,12 @@ function sampleMember(m: Member, px: number, py: number, out: Sample): void {
     out.d = Math.max(qx, qy);
     out.gx = qx > qy ? sx : 0;
     out.gy = qx > qy ? 0 : sy;
+  } else if (a === r) {
+    // A circular arc, the exponent 2 below without its powers.
+    const s = Math.hypot(ux, uy);
+    out.d = a * (s - 1);
+    out.gx = (sx * ux) / s;
+    out.gy = (sy * uy) / s;
   } else {
     const n = Math.LN2 / -Math.log(1 - (r * DIAGONAL_INSET) / a);
     const s = (ux ** n + uy ** n) ** (1 / n);
@@ -83,8 +92,8 @@ function sampleMember(m: Member, px: number, py: number, out: Sample): void {
  * continuous corner does. The bend follows this field's normal while the outline
  * and depth follow sampleMember's: Apple's glass bends towards the centres of
  * these arcs, and past their depth each side bends away from its own edge
- * (measured on iOS 27.0). For a capsule, a = r
- * and the two fields are the same; a square corner is the same in both.
+ * (measured on iOS 27.0). A capsule's ends have room for a = r only, so its bend is a
+ * plain stadium's; a square corner is the same in both.
  */
 function sampleSpanMember(m: Member, px: number, py: number, out: Sample): void {
   const bx = m.w / 2;
@@ -109,11 +118,11 @@ function sampleSpanMember(m: Member, px: number, py: number, out: Sample): void 
   }
 }
 
-/** Whether every corner is already circular (capsules and square corners), so both fields agree. */
+/** Whether every corner is already circular (circles and square corners), so both fields agree. */
 export function circularCorners(members: Member[]): boolean {
   return members.every(m => {
-    const { r, a } = corner(m);
-    return a === r;
+    const r = Math.min(m.r, m.w / 2, m.h / 2);
+    return r <= 0 || r === Math.max(m.w, m.h) / 2;
   });
 }
 

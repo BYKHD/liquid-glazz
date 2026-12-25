@@ -32,7 +32,7 @@ uniform float filterScale;
 uniform vec2 heldScale;
 uniform int profile; // 0 bevel, 1 fold, 2 lip
 uniform bool clearGlass;
-// Every corner is already circular (capsules, square corners): the bend's field is groupDistance.
+// Every corner is already circular (circles, square corners): the bend's field is groupDistance.
 uniform bool circularCorners;
 // Displacement x and y in red and green, the highlight's alpha in blue, the coverage's in alpha.
 out vec4 packed;
@@ -50,7 +50,7 @@ vec3 member(int k, vec2 q0) {
   float qx = abs(q0.x - b.x - bx) - bx;
   float qy = abs(q0.y - b.y - by) - by;
   float r = min(radii[k], min(bx, by));
-  float a = min(CORNER_EXTENT * r, min(bx, by));
+  float a = min(CORNER_EXTENT * r, qy > qx ? bx : by);
   float ux = r > 0.0 ? (qx + a) / a : 0.0;
   float uy = r > 0.0 ? (qy + a) / a : 0.0;
   if (r <= 0.0 && qx > 0.0 && qy > 0.0) {
