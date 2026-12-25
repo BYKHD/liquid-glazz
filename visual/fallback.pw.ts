@@ -102,6 +102,14 @@ for (const preference of ["forced colours", "reduced transparency"] as const) {
   });
 }
 
+test("a tint colours the frost and gives way to forced colours", async ({ page }) => {
+  await page.goto("/?path=frost&tint=rgb(0 136 255)");
+  await expect(page.locator(surface)).toHaveCSS("background-color", /^color\(srgb 0 0\.53\d* 1 \/ 0\.8\)$/);
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect(page.locator(group)).toHaveAttribute("data-glass-path", "solid");
+  await expect(page.locator(surface)).toHaveCSS("background-color", await systemColour(page, "ButtonFace"));
+});
+
 test("suspending refraction preserves both failure records and the group's error count", async ({ page }) => {
   await page.goto("/?path=copy&fault=copy&resolution=1");
   const g = page.locator(group);

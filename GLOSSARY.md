@@ -44,6 +44,10 @@ _Avoid_: Renderer, backend, mode
 The kind of material a glass group shows: regular, clear, or identity (no glass, with the members laid out as before).
 _Avoid_: Style, type, mode
 
+**Tint**:
+The one colour a glass group's material takes, which follows how bright the backdrop is.
+_Avoid_: Accent, fill, colour overlay
+
 **Scheme**:
 Whether a glass group uses its light or its dark material.
 _Avoid_: Theme, appearance, mode

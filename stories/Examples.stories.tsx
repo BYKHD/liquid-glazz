@@ -4,6 +4,9 @@ import type { GlassGroupProps, GlassLoupeProps } from "liquid-glazz";
 import { TabBar } from "./examples/TabBar";
 import tabBarCode from "./examples/TabBar.tsx?raw";
 import tabBarCss from "./examples/TabBar.css?raw";
+import { Buttons } from "./examples/Button";
+import buttonCode from "./examples/Button.tsx?raw";
+import buttonCss from "./examples/Button.css?raw";
 import { PressButtons } from "./examples/PressButtons";
 import pressButtonsCode from "./examples/PressButtons.tsx?raw";
 import pressButtonsCss from "./examples/PressButtons.css?raw";
@@ -102,6 +105,14 @@ export const TabBarExample: TabBarStory = {
   },
 };
 
+export const ButtonExample: Story = {
+  name: "Button",
+  ...example(Buttons, "Button", buttonCode, buttonCss,
+    "Press a button: it grows by the same 15 px whatever its size, lights up under the finger, and swings past rest on release, as Apple's does. "
+    + "Slide away while holding and it leans after you. The main action is `tint`ed glass. "
+    + "A very quick tap only lights it. Space and Enter work as on any button; holding Space shows the press. With Reduce Motion a press only lights the button."),
+};
+
 export const PressButtonsExample: Story = {
   name: "Press buttons",
   ...example(PressButtons, "PressButtons", pressButtonsCode, pressButtonsCss,
@@ -120,6 +131,6 @@ export const SwitchExample: BendStory = {
   ...bendStory(example(Switch, "Switch", switchCode, switchCss,
     "Press the thumb: it lifts and turns to clear glass over the track; release to toggle, or drag it along the track and release on either side. "
     + "Space toggles from the keyboard, with no loupe. "
-    + "`bend` compares a knob's inward bevel with the tab fold."),
-    "The thumb's bend while held.", "bevel"),
+    + "`bend` compares the fold, which shrinks the track as Apple's does, with a slider knob's inward bevel."),
+    "The thumb's bend while held."),
 };

@@ -15,7 +15,7 @@ const meta = {
       },
     },
   },
-  args: { held: true, bend: "bevel", deliveryPath: "auto", resolution: "auto" },
+  args: { held: true, bend: "bevel", split: true, deliveryPath: "auto", resolution: "auto" },
   argTypes: {
     held: {
       control: "boolean",
@@ -25,13 +25,19 @@ const meta = {
     bend: {
       control: "inline-radio",
       options: ["bevel", "fold"],
-      description: "Use bevel for a knob or fold for a tab lens, as measured on Apple's.",
+      description: "Use bevel for a slider's knob, or fold for a tab bar's lens or a switch's thumb, as measured on Apple's. "
+        + "A bevel enlarges what lies beneath; a fold shrinks it.",
       table: { type: { summary: '"bevel" | "fold"' }, defaultValue: { summary: '"bevel"' } },
+    },
+    split: {
+      control: "boolean",
+      description: "Whether the held rim splits colour, as Apple's tab-bar lens does. Its switch thumb and slider knob do not.",
+      table: { type: { summary: "boolean" }, defaultValue: { summary: "true" } },
     },
     heldScale: {
       control: "object",
       description: "How much a hold grows the member, as [width, height] multiples of its layout size. "
-        + "The default is Apple's held tab-bar lens; Apple's switch thumb and slider knob grow [1.56, 1.55].",
+        + "The default is Apple's held tab-bar lens; Apple's switch thumb grows [1.57, 1.6] and its slider knob [1.53, 1.55].",
       table: { type: { summary: "readonly [number, number]" }, defaultValue: { summary: "[1.214, 1.352]" } },
     },
     deliveryPath: {
@@ -64,8 +70,8 @@ type Story = StoryObj<typeof meta>;
 /** Held: the lifted loupe bends what lies under it. */
 export const Held: Story = {};
 
-/** A knob's hold grows it more than the tab-bar lens's default: Apple's switch thumb and slider knob grow 1.56 × 1.55. */
-export const KnobScale: Story = { args: { heldScale: [1.56, 1.55] } };
+/** A knob's hold grows it more than the tab-bar lens's default: Apple's slider knob grows 1.53 × 1.55. */
+export const KnobScale: Story = { args: { heldScale: [1.53, 1.55] } };
 
 /** At rest nothing shows; its maps and copies stay mounted and hidden, ready for the next hold. */
 export const Rest: Story = { args: { held: false } };

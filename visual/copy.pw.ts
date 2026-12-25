@@ -5,7 +5,7 @@ import { checkHeldFold, checks, playwright } from "./copy-checks";
 // frame at 3×, so its 200 ms exit is over before the checks can sample it.
 const atOneX = [
   "the loupe splits a vertical line along its rim and reduces the span with the unlift",
-  "a warm loupe draws on its first held frame and squashes in both directions without building maps",
+  "a warm loupe draws on its first held frame and squashes alike in both directions without building maps",
 ];
 
 for (const [name, check] of Object.entries(checks)) {
