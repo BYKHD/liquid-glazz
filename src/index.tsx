@@ -22,6 +22,9 @@ export interface GlassGroupProps extends HostProps {
   tint?: string;
 }
 
+// React 18 warns about a layout effect in a server render, though none run there.
+const useClientLayoutEffect = typeof document === "undefined" ? useEffect : useLayoutEffect;
+
 const MemberContext = createContext<RefCallback<HTMLElement> | null>(null);
 
 export const Glass = forwardRef<HTMLElement, HostProps>(function Glass(props, ref) {
@@ -114,7 +117,7 @@ const Group = forwardRef<HTMLElement, GlassGroupProps & LoupeProps>(function Gro
   const [surfaceNode, setSurfaceNode] = useState<HTMLDivElement | null>(null);
   const environment = useEnvironment(group, deliveryPath, scheme, surfaceNode, tint);
   const copyLoupe = !!loupe && environment.refract === "copy";
-  useLayoutEffect(() => {
+  useClientLayoutEffect(() => {
     if (copyLoupe && members[0]) return registerLoupe(members[0]);
   }, [copyLoupe, members]);
   const reported = useRef(false);
