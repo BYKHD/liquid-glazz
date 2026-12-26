@@ -108,16 +108,27 @@ describe("held bends in drawn points", () => {
     expect([maps.y.data[8], maps.y.data[12]]).toEqual([encoded(straight), encoded(-straight)]);
   });
 
+  // Apple's held slider knob, 37.1 pt tall (iOS 27.0): inward shift by depth, in points.
+  // Half a device pixel in where the outline is read moves these misses by up to 0.2 pt.
+  it.each([
+    ["top", { 1.33: 4.78, 2: 3.35, 2.67: 2.64, 3.33: 1.61, 4: 0.99, 4.67: 0.32, 6: -0.22, 8: 0.13 }],
+    ["bottom", { 1.13: 4.92, 1.8: 3.56, 2.47: 2.51, 3.13: 1.85, 3.8: 1.22, 5.13: 0.29, 6.47: 0.05 }],
+    ["end", { 1.17: 4.19, 1.83: 3, 2.5: 1.96, 3.17: 1.22, 3.83: 0.85, 4.5: 0.34, 5.83: 0.04, 7.17: 0.15 }],
+  ] as const)("bends the knob's %s inward as Apple's does", (_, shifts) => {
+    const { amount, depth } = bend(37.1, "bevel");
+    const misses = Object.entries(shifts).map(([t, shift]) => amount * bevel(-t, depth) - shift);
+    expect(Math.sqrt(misses.reduce((sum, miss) => sum + miss * miss, 0) / misses.length)).toBeLessThan(0.5);
+  });
+
   it("scales the inward knob bevel with held height", () => {
     for (const height of [37.3, 73, 140]) {
       const { amount, depth } = bend(height, "bevel");
-      expect(amount).toBeCloseTo(0.55 * height);
-      expect(depth).toBeCloseTo(0.19 * height);
+      expect(amount).toBeCloseTo(0.3 * height);
+      expect(depth).toBeCloseTo(0.18 * height);
     }
-    const { size, amount, depth, loupe } = bend(37.3, "bevel");
-    expect(amount * bevel(-1.5, depth)).toBeCloseTo(7.9, 1);
+    const { size, amount, depth, loupe } = bend(37.1, "bevel");
     // WebKit misplaces the copy past a scale of about the knob's side.
-    expect(displacementScale(amount, loupe, size)).toBeCloseTo(0.9 * size);
+    expect(displacementScale(amount, loupe, size)).toBeLessThan(0.9 * size);
     const fold = bend(73, "fold");
     expect(displacementScale(fold.amount, fold.loupe, fold.size)).toBeCloseTo(2 * fold.amount / y);
   });

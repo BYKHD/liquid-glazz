@@ -35,6 +35,11 @@ const meta = {
       description: "Light or dark material. Without it the group follows the page's used colour scheme, live.",
       table: { type: { summary: '"light" | "dark"' }, defaultValue: { summary: "the page's colour scheme" } },
     },
+    tint: {
+      control: "color",
+      description: "Colours the glass, one tint per group. Any CSS colour; its alpha mixes it with the untinted glass.",
+      table: { type: { summary: "CSS colour" } },
+    },
     deliveryPath: {
       control: "inline-radio",
       options: ["auto", "backdrop-filter", "copy", "frost"],
@@ -85,7 +90,7 @@ export const Playground: Story = {
       <nav className="lg-row lg-hover" aria-label="Toolbar" style={hoverSpring}>
         {["Back", "Share", "More"].map(label =>
           <Glass asChild key={label}>
-            <button ref={bindHover} type="button" className="lg-capsule">{label}</button>
+            <button ref={bindHover} type="button" className="lg-capsule" style={args.tint ? { color: "#fff" } : undefined}>{label}</button>
           </Glass>)}
       </nav>
     </GlassGroup>
@@ -120,6 +125,9 @@ export const Merged: Story = { render: Playground.render };
 
 /** With `spacing` at 0 the same members stay separate shapes sharing one material. */
 export const Separate: Story = { args: { spacing: 0 }, render: Playground.render };
+
+/** Tinted glass follows how bright the page beneath it is, as Apple's does. Use it for a main action. */
+export const Tinted: Story = { args: { tint: "#0088ff" }, render: Playground.render };
 
 export const LightScheme: Story = { args: { scheme: "light" } };
 

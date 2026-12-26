@@ -5,6 +5,7 @@ import type { GroupShape } from "./geometry";
 import { sampleField, upsampleField } from "./field";
 import { bendOf, coverageMap, displacementScale, displacementMaps, foregroundBevel, highlightMap, interiorMask, rimMask, splitMap, type MapImage } from "./maps";
 import { drawCopyMaps, type CopyImages } from "./gpu";
+import { tintRange, type Colour } from "./tint";
 
 export type Scheme = "light" | "dark";
 
@@ -26,13 +27,21 @@ const isFold = (bend: GroupShape["bend"]) => !!bend && !Array.isArray(bend) && b
 // Extend coverage half a point to either side and remove the interior. Work
 // in map pixels: CSS mask positions snap half-point offsets differently in
 // the two engines. This little image is built once with its shape.
-function outline(doc: Document, coverage: MapImage, density: number, clear = false, fold = false) {
+// Fitted over grey 128. Dark glass shades the page around it in proportion, as black ink does,
+// but light glass takes a fixed amount from it, about 80 levels at the sides whatever the page
+// (iOS 27.0). Ink cannot, so light glass's is thinned to suit the bright pages it sits on.
+// ponytail: 27 levels short of Apple's over grey 128, up to 15 over on white; exact needs a backdrop filter of its own.
+const lightInk = 0.62;
+// Tinted light glass has a line of its own colour instead, all round: 0.8 of the tint.
+const tintShade = 0.8;
+function outline(doc: Document, coverage: MapImage, { density, clear, bend, tint }: Pick<GroupShape, "density" | "clear" | "bend" | "tint">) {
+  const fold = isFold(bend);
   const { width, height, data } = coverage;
   const offset = density / 2, pad = Math.ceil(density);
   const whole = Math.floor(offset), fraction = offset - whole;
   const stride = width + 2 * pad;
   const ink = new Uint8ClampedArray(stride * (height + 2 * pad) * 4);
-  const light = clear && !fold ? undefined : new Uint8ClampedArray(ink.length);
+  const light = clear && !fold && !tint ? undefined : new Uint8ClampedArray(ink.length);
   for (let y = -pad; y < height + pad; y++) {
     const alpha = (x: number, row = y) =>
       x >= 0 && x < width && row >= 0 && row < height ? data[(row * width + x) * 4 + 3] / 255 : 0;
@@ -55,8 +64,12 @@ function outline(doc: Document, coverage: MapImage, density: number, clear = fal
         // The ink turns into the antialiased shoulder.
         const up = (1 - fraction) * alpha(x, y - whole) + fraction * alpha(x, y - whole - 1);
         const down = (1 - fraction) * alpha(x, y + whole) + fraction * alpha(x, y + whole + 1);
-        const cap = (fold ? 0.24 : 0.19) * Math.max(0, Math.max(up, down) - center);
-        light[p] = Math.round(255 * (Math.max(base, cap) + 0.82 * turn * Math.max(0, gy - gx)));
+        const above = Math.max(0, Math.max(up, down) - center);
+        const cap = (fold ? 0.24 : 0.19) * above;
+        const plain = lightInk * (Math.max(base, cap) + 0.82 * turn * Math.max(0, gy - gx));
+        const share = tint?.[3] ?? 0;
+        light[p] = Math.round(255 * (plain * (1 - share) + Math.max(side, above) * share));
+        for (let c = 0; c < 3 && tint; c++) light[p - 3 + c] = Math.round(255 * tintShade * tint[c]);
       }
     }
   }
@@ -130,7 +143,7 @@ export function buildMaps(doc: Document, shape: GroupShape, sample = shape.densi
     const split = folds && frontImage && splitMap(frontImage.displacement, 0, frontImage.displacement, 1);
     const interior = folds && foreground && encode(interiorMask(frontImage.displacement, 0, frontImage.displacement, 1));
     if (!front || frontImage) return {
-      ...carry(gpu.displacement), highlight: encode(gpu.highlight), ...outline(doc, gpu.coverage, density, shape.clear, folds),
+      ...carry(gpu.displacement), highlight: encode(gpu.highlight), ...outline(doc, gpu.coverage, shape),
       scale, width, height, size, extent: [gpu.coverage.width / density, gpu.coverage.height / density],
       ...(foreground && { foreground }), ...(split && { split: carry(split) }), ...(interior && { interior }),
     } as Maps;
@@ -148,7 +161,7 @@ export function buildMaps(doc: Document, shape: GroupShape, sample = shape.densi
   const foreground = shape.foreground && rim
     && { ...pack(rim.x, rim.y), rim: encode(rimMask(rim.x, 0, rim.y, 0)), scale: rim.filterScale };
   return {
-    ...pack(bend.x, bend.y), highlight: encode(highlightMap(field, shape.clear)), ...outline(doc, coverageMap(field), density, shape.clear, folds),
+    ...pack(bend.x, bend.y), highlight: encode(highlightMap(field, shape.clear)), ...outline(doc, coverageMap(field), shape),
     scale: bend.filterScale, width, height, size, extent: [field.width / density, field.height / density],
     ...(foreground && { foreground }), ...(folds && rim && { split: carry(splitMap(rim.x, 0, rim.y, 0)) }),
     ...(folds && foreground && rim && { interior: encode(interiorMask(rim.x, 0, rim.y, 0)) }),
@@ -203,7 +216,7 @@ export async function prepareOverlay(doc: Document, shape: GroupShape): Promise<
     const field = coarse.scale < density ? upsampleField(coarse, width, height, density) : coarse;
     images = { highlight: highlightMap(field, shape.clear), coverage: coverageMap(field) };
   }
-  const overlay: Overlay = { highlight: mapCanvas(doc, images.highlight).toDataURL(), ...outline(doc, images.coverage, shape.density, shape.clear, isFold(shape.bend)) };
+  const overlay: Overlay = { highlight: mapCanvas(doc, images.highlight).toDataURL(), ...outline(doc, images.coverage, shape) };
   overlay.decoded = await decodeAll(doc, [overlay.highlight, overlay.side, overlay.lightSide], maskUrl(overlay.coverage));
   return overlay;
 }
@@ -225,13 +238,25 @@ export type Maps = {
   interior?: string;
 };
 
-function colourMatrix(contrast: number, saturation: number, lift: number) {
-  const luminance = [0.2126, 0.7152, 0.0722];
-  const rows = luminance.map((_, row) => [
-    ...luminance.map((weight, col) => contrast * (weight * (1 - saturation) + (col === row ? saturation : 0))),
-    0, lift,
-  ]);
-  return rows.concat([[0, 0, 0, 1, 0]]).flat().join(" ");
+const luminance = [0.2126, 0.7152, 0.0722];
+type Rows = number[][];
+const matrix = (rows: Rows) => rows.concat([[0, 0, 0, 1, 0]]).flat().join(" ");
+const colourRows = (contrast: number, saturation: number, lift: number): Rows => luminance.map((_, row) => [
+  ...luminance.map((weight, col) => contrast * (weight * (1 - saturation) + (col === row ? saturation : 0))),
+  0, lift,
+]);
+const colourMatrix = (contrast: number, saturation: number, lift: number) => matrix(colourRows(contrast, saturation, lift));
+
+// The face in the tint's colours, from what the untinted face is made of. `gain` and `offset`
+// place that along the tint's range (tintRange): 0 is glass over black, 1 over white.
+// The tint's alpha mixes it with the untinted face.
+function tintMatrix(tint: Colour, dark: boolean, face: Rows, gain: number, offset: number) {
+  const [black, white] = tintRange(tint, dark);
+  return matrix(face.map((row, c) => {
+    const span = white[c] - black[c];
+    const tinted = [...luminance.map(weight => weight * gain * span), 0, black[c] + offset * span];
+    return row.map((v, i) => v + tint[3] * (tinted[i] - v));
+  }));
 }
 
 type Bounds = { x?: number; y?: number; width?: number; height?: number };
@@ -249,7 +274,7 @@ function Offsets({ map, image, bounds, result }: { map: Pick<Maps, "horizontal" 
   </>;
 }
 
-const colourRows = (weights: SplitCopy[1]) =>
+const splitRows = (weights: SplitCopy[1]) =>
   weights.map((weight, row) => [0, 1, 2].map(col => col === row ? weight.toFixed(4) : 0).join(" ") + " 0 0").join("  ") + "  0 0 0 1 0";
 
 // Splits the bent image, its filter's source. The middle copy keeps the bend.
@@ -262,9 +287,9 @@ function Split({ bounds, x, y }: { bounds: Bounds; x: Axis; y: Axis }) {
   return <>
     {copies.map(([at]) => <feDisplacementMap key={at} {...bounds} in="SourceGraphic" in2="displacement"
       xChannelSelector={x} yChannelSelector={y} result={name(at)} />)}
-    <feColorMatrix {...bounds} in="SourceGraphic" values={colourRows(middle)} result="sum" />
+    <feColorMatrix {...bounds} in="SourceGraphic" values={splitRows(middle)} result="sum" />
     {copies.map(([at, weights], i) => <Fragment key={at}>
-      <feColorMatrix {...bounds} in={name(at)} values={colourRows(weights)} result="part" />
+      <feColorMatrix {...bounds} in={name(at)} values={splitRows(weights)} result="part" />
       <feComposite {...bounds} in="part" in2="sum" operator="arithmetic" k2={1} k3={1} result={i < copies.length - 1 ? "sum" : "bent"} />
     </Fragment>)}
   </>;
@@ -285,7 +310,7 @@ function FrontSplit({ bounds, x, y }: { bounds: Bounds; x: Axis; y: Axis }) {
     <feComposite {...bounds} in="taken" in2="nothing" operator="over" result="opaque" />
     <feDisplacementMap {...bounds} in="opaque" in2="displacement" xChannelSelector={x} yChannelSelector={y} result="r-bent" />
     <feDisplacementMap {...bounds} in="opaque" in2="displacement" xChannelSelector={x} yChannelSelector={y} result="b-bent" />
-    <feColorMatrix {...bounds} in="taken" values={colourRows(middle)} result="sum" />
+    <feColorMatrix {...bounds} in="taken" values={splitRows(middle)} result="sum" />
     <feColorMatrix {...bounds} in="r-bent" values={`0 0 0 0 1  0 0 0 0 0  0 0 0 0 0  ${red} 0 0 0 0`} result="part" />
     <feComposite {...bounds} in="part" in2="sum" operator="arithmetic" k2={1} k3={1} result="sum" />
     <feColorMatrix {...bounds} in="b-bent" values={`0 0 0 0 0  0 0 0 0 0  0 0 0 0 1  0 0 ${blue} 0 0`} result="part" />
@@ -337,7 +362,7 @@ export const foldLight = 0.4;
  */
 export const surfaceFilter = (id: string, split: boolean) => `url("#${id}")` + (split ? ` url("#${id}-split")` : "");
 
-export function GlassFilter({ id, maps, scheme, copy, share, clear = false, split = false, drawing, foregroundBlur = 0 }: { id: string; maps: Maps; scheme: Scheme; copy: boolean; share: number; clear?: boolean; split?: boolean; drawing?: LoupeDrawing; foregroundBlur?: number }) {
+export function GlassFilter({ id, maps, scheme, copy, share, clear = false, split = false, drawing, foregroundBlur = 0, tint }: { id: string; maps: Maps; scheme: Scheme; copy: boolean; share: number; clear?: boolean; split?: boolean; drawing?: LoupeDrawing; foregroundBlur?: number; tint?: Colour }) {
   const element = useRef<SVGFilterElement>(null);
   const splitElement = useRef<SVGFilterElement>(null);
   const frontElement = useRef<SVGFilterElement>(null);
@@ -354,11 +379,14 @@ export function GlassFilter({ id, maps, scheme, copy, share, clear = false, spli
   const dark = scheme === "dark";
   const splitting = clear && split;
   const [axisX, axisY] = maps.displacement ? ["R", "G"] as const : ["A", "R"] as const;
-  // Clear glass shows the bent backdrop as it is.
-  const face = clear ? "bent" : "face";
+  // Clear glass shows the bent backdrop as it is, unless it is tinted.
+  const face = clear && !tint ? "bent" : "face";
   const interiorBlur = 8 * Math.min(0.8, Math.max(0, (maps.size - 64) / 120));
   const sharp = interiorBlur > 0 ? "interior" : "bent";
   const compensation = dark ? Math.min(0.65, 0.4 + Math.max(0, maps.size - 64) / 160) : 0.06;
+  const faceRows = clear ? colourRows(1, 1, 0) : dark ? colourRows(1, 1.3, 0.125) : colourRows(0.5, 1.9, 0.52);
+  // Clear glass tints alike in light and dark. Dark glass's compensated white is 0.6.
+  const faceValues = tint ? tintMatrix(tint, dark && !clear, faceRows, clear ? 1.99 : dark ? 1 / 0.6 : 1.06, clear ? -0.824 : 0) : matrix(faceRows);
   const table = Array.from({ length: 33 }, (_, i) => {
     const x = i / 32;
     return (x * (1 - compensation * x)).toFixed(4);
@@ -464,11 +492,12 @@ export function GlassFilter({ id, maps, scheme, copy, share, clear = false, spli
         <feFuncG type="table" tableValues={table} />
         <feFuncB type="table" tableValues={table} />
       </feComponentTransfer>
-      <feColorMatrix {...each} values={dark ? colourMatrix(1, 1.3, 0.125) : colourMatrix(0.5, 1.9, 0.52)} result="face" />
+      <feColorMatrix {...each} values={faceValues} result="face" />
     </>}
+    {clear && tint && <feColorMatrix {...each} in="bent" values={faceValues} result="face" />}
 
     {!copy && <>
-      <feColorMatrix in={face} values={clear ? colourMatrix(0.2, 1, 0.8) : colourMatrix(0.87, 1, dark ? 0.244 : 0.245)} result="lit" />
+      <feColorMatrix in={face} values={clear ? colourMatrix(0.2, 1, 0.8) : colourMatrix(0.87, tint ? 1.5 : 1, dark ? 0.244 : 0.245)} result="lit" />
       <feImage {...image} href={maps.highlight} result="highlight" />
       {drawing && <feComponentTransfer in="highlight" result="lifted-highlight">
         <feFuncA type="linear" slope={0} />
@@ -482,7 +511,7 @@ export function GlassFilter({ id, maps, scheme, copy, share, clear = false, spli
         blur: the bent copy is already transparent there. */}
     {copy && !clear && <feComposite {...each} in="face" in2="bent" operator="in" result="marked" />}
     <feImage {...image} href={maps.coverage} result="coverage" />
-    <feComposite {...each} in={copy ? (clear ? "bent" : "marked") : "material"} in2="coverage" operator="in" />
+    <feComposite {...each} in={copy ? (clear ? face : "marked") : "material"} in2="coverage" operator="in" />
   </>;
   const units = { primitiveUnits: "userSpaceOnUse", colorInterpolationFilters: "sRGB" } as const;
   return <>

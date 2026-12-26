@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { carriedByLoupe, watchOverlap } from "./loupe-copy";
 import { smoothLoupeSpeed, splitDistance } from "./loupe-state";
 import { createLoupeLift, advanceLoupe, heldScale, loupeMapScale, type HeldScale, type LoupeDrawing } from "./loupe-lift";
@@ -9,6 +9,7 @@ import { observeMotion, type MeasuredBox } from "./motion";
 import { buildMaps, acceptsBackdropUrl, foldLight, prepareMaps, prepareOverlay, type Maps, type Overlay, type Scheme } from "./filter";
 import { autoCap, copyResolution, type Resolution } from "./resolution";
 import { development, warnOnce } from "./copy";
+import { readColour, type Colour } from "./tint";
 import { drawCopyMaps, warmGpu, type CopyImages } from "./gpu";
 import { experiments, movingAnimations, nearestStep, sampleSteps, type Sampled } from "./steps";
 
@@ -29,9 +30,9 @@ function usedDark(view: Window, surface: HTMLElement | null) {
 
 const motionPreference = "(prefers-reduced-motion: reduce)";
 
-export function useEnvironment(group: HTMLElement | null, path: DeliveryPath, scheme?: Scheme, surface: HTMLElement | null = null) {
+export function useEnvironment(group: HTMLElement | null, path: DeliveryPath, scheme?: Scheme, surface: HTMLElement | null = null, tint?: string) {
   const [environment, setEnvironment] = useState<{
-    auto: RefractionPath | null; dark: boolean; reduced: boolean; reducedMotion: boolean; solid: boolean;
+    auto: RefractionPath | null; dark: boolean; reduced: boolean; reducedMotion: boolean; solid: boolean; tint?: string;
   } | null>(null);
   useEffect(() => {
     const view = group?.ownerDocument.defaultView;
@@ -47,8 +48,10 @@ export function useEnvironment(group: HTMLElement | null, path: DeliveryPath, sc
     const queries = [preference, reduced, motion, forced];
     const read = () => {
       const dark = usedDark(view, surface);
-      setEnvironment(old => old && old.auto === auto && old.dark === dark && old.reduced === reduced.matches && old.solid === forced.matches && old.reducedMotion === motion.matches
-        ? old : { auto, dark, reduced: reduced.matches, reducedMotion: motion.matches, solid: forced.matches });
+      // The surface's `color` is the tint, so custom properties and theme colours resolve there.
+      const colour = tint !== undefined && surface && view.CSS.supports("color", tint) ? view.getComputedStyle(surface).color : undefined;
+      setEnvironment(old => old && old.auto === auto && old.dark === dark && old.tint === colour && old.reduced === reduced.matches && old.solid === forced.matches && old.reducedMotion === motion.matches
+        ? old : { auto, dark, reduced: reduced.matches, reducedMotion: motion.matches, solid: forced.matches, tint: colour });
     };
     read();
     for (const query of queries) query.addEventListener("change", read);
@@ -59,8 +62,11 @@ export function useEnvironment(group: HTMLElement | null, path: DeliveryPath, sc
       for (const query of queries) query.removeEventListener("change", read);
       themes.disconnect();
     };
-  }, [group, surface]);
+  }, [group, surface, tint]);
+  const colour = environment?.tint;
+  const doc = group?.ownerDocument;
   return {
+    tint: useMemo(() => colour && doc ? readColour(doc, colour) : undefined, [colour, doc]),
     solid: environment?.solid,
     reducedMotion: environment?.reducedMotion ?? true,
     refract: !environment || environment.solid || environment.reduced || path === "frost" ? null
@@ -199,7 +205,7 @@ function trimLoupe(surface: HTMLElement, drawing: LoupeDrawing, { left, top, sha
 
 export function useGroupSurface(group: HTMLElement | null, members: HTMLElement[], spacing: number, refract: RefractionPath | null,
   resolution: Resolution, identity: boolean, report: (message: string, error: unknown) => void, clear = false, loupe?: HTMLElement | null, drawing?: LoupeDrawing, profile?: LoupeProfile,
-  foregroundBend?: number, [heldX, heldY]: readonly [number, number] = [heldScale.x, heldScale.y]) {
+  foregroundBend?: number, [heldX, heldY]: readonly [number, number] = [heldScale.x, heldScale.y], tint?: Colour) {
   const [overlapRevision, refreshOverlap] = useState(0);
   const [lift] = useState(() => drawing && createLoupeLift());
   const variant = clear ? "clear" : "regular";
@@ -247,7 +253,7 @@ export function useGroupSurface(group: HTMLElement | null, members: HTMLElement[
         return { x: rect.left - left + (rect.width - w) / 2, y: rect.top - top + (rect.height - h) / 2,
           w, h, r: cornerRadius(group.ownerDocument, radius, w, h) };
       });
-      const box = groupBox(boxes, spacing, view.devicePixelRatio, clear, bend, front);
+      const box = groupBox(boxes, spacing, view.devicePixelRatio, clear, bend, front, tint);
       if (loupe && box) {
         sample?.(measurements[0].rect, frameTime);
         // Decoding may still be showing an older size. Anchor its centre to
@@ -483,7 +489,7 @@ export function useGroupSurface(group: HTMLElement | null, members: HTMLElement[
       if (stopOverlap) stopOverlap();
       stop();
     };
-  }, [group, members, spacing, refract, resolution, identity, report, clear, loupe, drawing, profile, foregroundBend, heldX, heldY, lift, overlapRevision]);
+  }, [group, members, spacing, refract, resolution, identity, report, clear, loupe, drawing, profile, foregroundBend, heldX, heldY, lift, overlapRevision, tint]);
   if (!members.length || identity) return { box: null, ready: null, rim: null, overlay: null, failed: false };
   // Maps built for the other path are never shown.
   return {
