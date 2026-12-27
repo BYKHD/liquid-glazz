@@ -10,7 +10,7 @@ import { buildMaps, acceptsBackdropUrl, foldLight, prepareMaps, prepareOverlay, 
 import { autoCap, copyResolution, type Resolution } from "./resolution";
 import { development, warnOnce } from "./copy";
 import { readColour, type Colour } from "./tint";
-import { drawCopyMaps, warmGpu, type CopyImages } from "./gpu";
+import { drawCopyMaps, warmGpu } from "./gpu";
 import { experiments, movingAnimations, nearestStep, sampleSteps, type Sampled } from "./steps";
 
 export type DeliveryPath = "auto" | "backdrop-filter" | "copy" | "frost";
@@ -338,7 +338,7 @@ export function useGroupSurface(group: HTMLElement | null, members: HTMLElement[
       const shapes = boxes.map(box => ({ ...box.shape, density: box.shape.density * share }));
       const keys = boxes.map(box => `copy|${share}|${box.key}`);
       const fresh = keys.flatMap((key, k) => maps.has(key) ? [] : [k]);
-      let drawn: CopyImages[] | null = null;
+      let drawn: ReturnType<typeof drawCopyMaps> = null;
       try {
         drawn = drawCopyMaps(doc, fresh.map(k => shapes[k]));
       } catch (error) {
@@ -349,8 +349,13 @@ export function useGroupSurface(group: HTMLElement | null, members: HTMLElement[
       const m = { animations, sampled, steps: [shown ?? { box: null }, ...boxes.map(box => ({ box, share }))] as Step[] };
       motion = m;
       keys.forEach((key, k) => {
-        const images = drawn?.[fresh.indexOf(k)];
-        maps.get(key, () => prepareMaps(doc, shapes[k], true, images)).then(ready => {
+        maps.get(key, async shared => {
+          const images = await drawn?.[fresh.indexOf(k)];
+          // Members that change course every frame would leave a queue of steps
+          // nobody will see ahead of the ones to show.
+          if (motion && motion !== m && !shared()) throw new Error("superseded by a newer motion");
+          return prepareMaps(doc, shapes[k], true, images);
+        }).then(ready => {
           m.steps[k + 1].maps = ready;
         }).catch(error => {
           if (current !== generation || motion !== m) return;

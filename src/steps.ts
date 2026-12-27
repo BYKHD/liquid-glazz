@@ -18,7 +18,7 @@ export const experiments = {
   recordSplit: null as null | ((ms: number) => void),
   /** Overrides the loupe's bend with a plain bevel, as shares of its map size. */
   lens: null as null | { shift: number; bevel: number },
-  /** Per-frame builds: synchronous build (GPU and encode) and the decode wait, in ms. */
+  /** Per-frame builds: the synchronous draw, and the wait for the GPU, the encode and the decode, in ms. */
   builds: [] as Array<[build: number, decode: number]>,
   record(build: number, decode: number) {
     if (this.builds.push([build, decode]) > 2000) this.builds.shift();

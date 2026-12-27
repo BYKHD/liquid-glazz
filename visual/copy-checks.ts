@@ -924,6 +924,55 @@ Object.assign(checks, {
     assert.equal(run.path, "copy");
   },
 
+  // Either would hold up the page as a motion starts: waiting for the GPU's
+  // pixels, or encoding the maps of all its steps in one task.
+  async "a motion's steps are read back and encoded without holding up the page"(d: Driver) {
+    await d.goto("?pilot&path=copy&dur=350");
+    await onCopy(d);
+    const run = await d.evaluate(async () => {
+      const gl = WebGL2RenderingContext.prototype, canvas = HTMLCanvasElement.prototype;
+      const { readPixels, clientWaitSync, getBufferSubData } = gl, { toDataURL } = canvas, later = window.setTimeout;
+      let reads = 0, blocking = 0, task = 0, ready = false;
+      const encoded = new Map<number, number>();
+      gl.readPixels = function (...args: unknown[]) {
+        reads++;
+        if (typeof args[6] !== "number") blocking++; // Into memory, not a buffer.
+        return readPixels.apply(this, args as never);
+      };
+      gl.clientWaitSync = function (...args) {
+        const status = clientWaitSync.apply(this, args);
+        ready = status === this.ALREADY_SIGNALED || status === this.CONDITION_SATISFIED;
+        return status;
+      };
+      gl.getBufferSubData = function (...args: unknown[]) {
+        if (!ready) blocking++; // Collected before the GPU was done.
+        ready = false;
+        return getBufferSubData.apply(this, args as never);
+      };
+      canvas.toDataURL = function (...args) {
+        encoded.set(task, (encoded.get(task) ?? 0) + 1);
+        return toDataURL.apply(this, args);
+      };
+      window.setTimeout = ((run: () => void, ms?: number) => later(() => { task++; run(); }, ms)) as typeof setTimeout;
+      document.querySelectorAll<HTMLElement>("[data-glass-member]")[1].click();
+      // Until every step is encoded, however slow the GPU is.
+      for (let seen = -1, now = 0; now === 0 || now !== seen;) {
+        seen = now;
+        await new Promise(resolve => later(resolve, 1500));
+        now = [...encoded.values()].reduce((a, b) => a + b, 0);
+      }
+      Object.assign(gl, { readPixels, clientWaitSync, getBufferSubData });
+      Object.assign(canvas, { toDataURL });
+      window.setTimeout = later;
+      const images = [...encoded.values()];
+      return { reads, blocking, images: images.reduce((a, b) => a + b, 0), most: Math.max(...images) };
+    });
+    assert.ok(run.reads > 0 && run.images > 20, `the motion drew its steps: ${JSON.stringify(run)}`);
+    assert.equal(run.blocking, 0, `blocking reads of ${run.reads}`);
+    // One shape's: the bend (two images in Chromium), the highlight, the coverage and two outlines.
+    assert.ok(run.most <= 6, `images encoded in one task: ${run.most}`);
+  },
+
   // An feImage whose URL is not in WebKit's memory cache loads in a later task,
   // and until then the lens draws unfiltered: the page shows sharp through it.
   async "every filter swapped in finds its images already loaded"(d: Driver) {
