@@ -30,12 +30,12 @@ const shapes: GroupShape[] = [
   heldLoupe("fold", 73), heldLoupe("fold", 44), heldLoupe("bevel", 37),
 ];
 
-const drawn = drawCopyMaps(document, shapes);
-(window as unknown as { gpuCheck: unknown }).gpuCheck = !drawn ? "no WebGL2" : shapes.map((s, n) => {
+const drawn = await Promise.all(drawCopyMaps(document, shapes) ?? []);
+(window as unknown as { gpuCheck: unknown }).gpuCheck = !drawn.length ? "no WebGL2" : shapes.map((s, n) => {
   const { size: side, amount, depth, loupe } = bendOf(s.members, s.clear, s.bend);
   const field = sampleField(s.members, s.spacing, s.width, s.height, s.density);
   const bend = displacementMaps(field, amount, depth, true, loupe, side);
-  const gpu = drawn[n];
+  const gpu = drawn[n]!;
   const pairs = [
     ["x", bend.x.data, 0, gpu.displacement.data, 0],
     ["y", bend.y.data, 0, gpu.displacement.data, 1],

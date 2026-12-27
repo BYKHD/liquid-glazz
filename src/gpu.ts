@@ -4,7 +4,8 @@
 // highlightMap and coverageMap (maps.ts), with fading and correction on: keep
 // the two in step. The visual suite compares them on both Playwright engines.
 // One pass writes every map packed into one pixel, a batch of shapes is read
-// back once, and the bytes are encoded by a 2D canvas as the CPU maps are.
+// back once without holding up the page, and the bytes are encoded by a 2D
+// canvas as the CPU maps are.
 
 import type { GroupShape } from "./geometry";
 import { circularCorners } from "./field";
@@ -262,14 +263,42 @@ export interface CopyImages {
   coverage: MapImage;
 }
 
+const nextTask = () => new Promise<void>(resolve => setTimeout(resolve));
+
+/**
+ * The drawn pixels, null if the context is lost. `readPixels` into memory holds
+ * the main thread until the GPU is done: about 100 ms for a motion's steps on an
+ * iPhone. Read into a buffer instead, and collect it once the GPU has filled it.
+ */
+async function readBack(gl: WebGL2RenderingContext, width: number, height: number) {
+  const bytes = new Uint8Array(width * height * 4);
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
+  gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes.length, gl.STREAM_READ);
+  gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+  // Left bound, it would take the next batch's pixels too.
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+  const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  // A fence reports only between tasks. A lost context's wait fails, which ends the loop.
+  do await nextTask(); while (fence && gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED);
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
+  gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, bytes);
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+  gl.deleteBuffer(buffer);
+  gl.deleteSync(fence);
+  return gl.isContextLost() ? null : bytes;
+}
+
 const pixels = (shape: GroupShape) => [Math.ceil(shape.width * shape.density), Math.ceil(shape.height * shape.density)];
 
 /**
  * Draws the copy path's maps of every shape at its own density, each in its own
  * band, and reads them back at once: the wait for the GPU is the cost, not the
- * drawing. Null where the CPU must draw them.
+ * drawing. Each shape's maps arrive in a task of their own, so that encoding a
+ * batch does not hold up the page either. Null where the CPU must draw them.
  */
-export function drawCopyMaps(doc: Document, shapes: GroupShape[]): CopyImages[] | null {
+export function drawCopyMaps(doc: Document, shapes: GroupShape[]): Array<Promise<CopyImages | null>> | null {
   const state = warmGpu(doc);
   if (!state || !shapes.length || shapes.some(shape => shape.members.length > MAX_MEMBERS)) return null;
   const { gl, uniform } = state;
@@ -313,11 +342,14 @@ export function drawCopyMaps(doc: Document, shapes: GroupShape[]): CopyImages[] 
     gl.uniform1i(uniform.circularCorners, Number(circularCorners(shape.members)));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   });
-  const all = new Uint8Array(width * rows * 4);
-  gl.readPixels(0, 0, width, rows, gl.RGBA, gl.UNSIGNED_BYTE, all);
-  if (gl.isContextLost()) return null;
-  return shapes.map((_, n) => {
-    const [w, h] = sizes[n];
+  const read = readBack(gl, width, rows);
+  let turn: Promise<unknown> = read;
+  return sizes.map(([w, h], n) => {
+    const maps = turn.then(() => read).then(all => all && unpack(all, w, h, n));
+    turn = maps.then(nextTask);
+    return maps;
+  });
+  function unpack(all: Uint8Array, w: number, h: number, n: number): CopyImages {
     const image = (): MapImage => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) });
     const displacement = image(), highlight = image(), coverage = image();
     for (let j = 0, o = 0; j < h; j++) {
@@ -332,5 +364,5 @@ export function drawCopyMaps(doc: Document, shapes: GroupShape[]): CopyImages[] 
       }
     }
     return { displacement, highlight, coverage };
-  });
+  }
 }

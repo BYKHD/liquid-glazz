@@ -110,31 +110,34 @@ function combined(x: MapImage, y: MapImage): MapImage {
   return { width: x.width, height: x.height, data };
 }
 
+// The foreground bend is the same shape drawn with its own bevel.
+// A fold's colour split takes its direction and depth from the same bevel.
+function frontOf(shape: GroupShape): GroupShape | undefined {
+  const { loupe } = bendOf(shape.members, shape.clear, shape.bend);
+  const bend = shape.foreground ?? (loupe?.profile === "fold" ? [0.2 * loupe.y, foregroundBevel * loupe.y] as [number, number] : undefined);
+  return bend && { ...shape, bend, foreground: undefined };
+}
+
 // `sample` lowers only the density of the distance maths. The maps are still
 // drawn at `density` from the field upsampled bilinearly: maps stretched from a
 // coarse field lose the lit rim and pixelate the outline.
 // The copy path takes one displacement image, except in an engine
 // that converts its colours (Chromium, where the copy path runs only when the
-// host forces it). Its maps come from the GPU where it can draw them,
-// already drawn for a motion's batch of steps or drawn here.
-export function buildMaps(doc: Document, shape: GroupShape, sample = shape.density, copy = false, drawn?: CopyImages) {
+// host forces it). Its maps come from the GPU where it could draw them: `drawn`
+// is the shape's and, where it has one, its front's.
+export function buildMaps(doc: Document, shape: GroupShape, sample = shape.density, copy = false, drawn?: Array<CopyImages | null>) {
   const { members, width, height, spacing, density } = shape;
   const { size, amount, depth, loupe } = bendOf(members, shape.clear, shape.bend);
   const encode = (map: MapImage) => mapCanvas(doc, map).toDataURL();
   const scale = displacementScale(amount, loupe, size);
   const packed = copy && !acceptsBackdropUrl(doc.defaultView);
-  // The foreground bend is the same shape drawn with its own bevel.
-  // A fold's colour split takes its direction and depth from the same bevel.
   const folds = loupe?.profile === "fold";
-  const bevelled = shape.foreground ?? (folds ? [0.2 * loupe.y, foregroundBevel * loupe.y] as [number, number] : undefined);
-  const front = bevelled && { ...shape, bend: bevelled, foreground: undefined };
+  const front = frontOf(shape);
   // Two offsets packed in red and green, in the form this engine's filter takes.
   const carry = (map: MapImage) => packed ? { displacement: encode(map) }
     : { horizontal: encode(grey(map, 0)), vertical: encode(grey(map, 1)) };
-  const gpuAll = copy ? drawn ? [drawn] : drawCopyMaps(doc, front ? [shape, front] : [shape]) : undefined;
-  const gpu = gpuAll?.[0];
-  if (gpu) {
-    const frontImage = front && (gpuAll![1] ?? drawCopyMaps(doc, [front])?.[0]);
+  const [gpu, frontImage] = drawn ?? [];
+  if (gpu && (!front || frontImage)) {
     const foreground = shape.foreground && front && frontImage && {
       ...carry(frontImage.displacement),
       rim: encode(rimMask(frontImage.displacement, 0, frontImage.displacement, 1)),
@@ -142,7 +145,7 @@ export function buildMaps(doc: Document, shape: GroupShape, sample = shape.densi
     };
     const split = folds && frontImage && splitMap(frontImage.displacement, 0, frontImage.displacement, 1);
     const interior = folds && foreground && encode(interiorMask(frontImage.displacement, 0, frontImage.displacement, 1));
-    if (!front || frontImage) return {
+    return {
       ...carry(gpu.displacement), highlight: encode(gpu.highlight), ...outline(doc, gpu.coverage, shape),
       scale, width, height, size, extent: [gpu.coverage.width / density, gpu.coverage.height / density],
       ...(foreground && { foreground }), ...(split && { split: carry(split) }), ...(interior && { interior }),
@@ -189,7 +192,13 @@ async function decodeAll(doc: Document, urls: Array<string | undefined>, mask?: 
   return images;
 }
 
-export async function prepareMaps(doc: Document, shape: GroupShape, copy = false, drawn?: CopyImages) {
+/** `images` are the shape's from a motion's batch, if it was drawn in one. */
+export async function prepareMaps(doc: Document, shape: GroupShape, copy = false, images?: CopyImages | null) {
+  let drawn: Array<CopyImages | null> | undefined;
+  if (copy) {
+    const front = frontOf(shape);
+    drawn = images ? [images] : await Promise.all(drawCopyMaps(doc, front ? [shape, front] : [shape]) ?? []);
+  }
   const maps = buildMaps(doc, shape, shape.density, copy, drawn);
   const front = maps.foreground;
   maps.decoded = await decodeAll(doc, [maps.horizontal, maps.vertical, maps.displacement, maps.highlight, maps.coverage, maps.side, maps.lightSide,
@@ -204,9 +213,9 @@ export type Overlay = Pick<Maps, "highlight" | "coverage" | "side" | "lightSide"
 // The overlay images are not filter inputs, so a group whose filter
 // runs below share 1 can still draw them at the shape's full density.
 export async function prepareOverlay(doc: Document, shape: GroupShape): Promise<Overlay> {
-  let images: Pick<CopyImages, "highlight" | "coverage"> | undefined;
+  let images: Pick<CopyImages, "highlight" | "coverage"> | null | undefined;
   try {
-    images = drawCopyMaps(doc, [shape])?.[0];
+    images = await drawCopyMaps(doc, [shape])?.[0];
   } catch {
     // The CPU draws them below, as it does the maps.
   }
