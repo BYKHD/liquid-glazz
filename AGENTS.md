@@ -26,3 +26,5 @@ The glass must bend live DOM, and no browser lets WebGL read live DOM. Refractio
 - Use the terms in [GLOSSARY.md](GLOSSARY.md).
 
 Raise architectural choices in an issue before writing code. That includes adding a dependency, a second package or a second renderer, and changing the public API.
+
+The issue tracker and its triage labels are described in [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md).

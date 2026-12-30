@@ -43,6 +43,7 @@ A `GlassGroup` owns one glass surface. Each `Glass` inside it is one member: a r
   <tbody>
     <tr><td><code>variant</code></td><td><code>"regular" | "clear" | "identity"</code></td><td><code>"regular"</code></td><td><code>regular</code> is frosted, lit glass. <code>clear</code> refracts more deeply with almost no frost; over bright content, dim your own media (about 35% black). <code>identity</code> draws no glass and keeps the members as laid out, so you can turn glass off without remounting.</td></tr>
     <tr><td><code>spacing</code></td><td><code>number</code> (CSS px)</td><td><code>8</code></td><td>Members closer than this merge into one shape.</td></tr>
+    <tr><td><code>tint</code></td><td>CSS colour</td><td>none</td><td>Colours the glass, for a main action or a selected state: one tint per group, so give a tinted control a group of its own. The glass stays glass: it darkens over dark content and the page shows faintly through. <code>var()</code> works, and the colour's alpha mixes it with the untinted glass. Choose a label colour that reads on it. Frost takes the tint; forced colours ignore it.</td></tr>
     <tr><td><code>scheme</code></td><td><code>"light" | "dark"</code></td><td>the page's colour scheme</td><td>Light or dark material. Without it, the group is dark only where the page opts in to <code>color-scheme: dark</code> (or <code>light dark</code>) and the user prefers dark. It updates live.</td></tr>
     <tr><td><code>deliveryPath</code></td><td><code>"auto" | "backdrop-filter" | "copy" | "frost"</code></td><td><code>"auto"</code></td><td>Forces a delivery path. Reduced transparency (frost) and forced colours (solid) always win.</td></tr>
     <tr><td><code>resolution</code></td><td><code>"auto" | number</code> (0.25–1)</td><td><code>"auto"</code></td><td>The share of device pixels the copy path filters at. Safari runs SVG filters on the CPU, so a lower share is cheaper. <code>auto</code> picks 1, 2/3 or 1/2 from the surface's area. No effect on other paths.</td></tr>
@@ -53,11 +54,11 @@ The group sets `data-glass-path` to the path in use (`backdrop-filter`, `copy`, 
 
 ## 4. Move the glass
 
-The library drives no motion of its own for groups. Move the members with your own CSS (for example a `transition` on `width`) and the group follows, merging and splitting as members come close. Remove your transition under `prefers-reduced-motion`. See the **Motion** story.
+The library drives no motion of its own for groups. Move the members with your own CSS (for example a `transition` on `width`) and the group follows, merging and splitting as members come close. Remove your transition under `prefers-reduced-motion`. See the **Motion** story and the **Button** example.
 
 ## 5. Add a loupe
 
-`GlassLoupe` is clear glass over one control that shows while you hold it. You own the gesture, the position and the keyboard; pass `held` while the loupe is held or dragged. The library lifts it, stretches it and splits colour as it moves, and fades it over 200 ms on release.
+`GlassLoupe` is clear glass over one control that shows while you hold it. You own the gesture, the position and the keyboard; pass `held` while the loupe is held or dragged. For a switch or a slider, keep it for at least 220 ms from the touch, as Apple does, so a quick tap still shows the glass. The library lifts it, stretches it and splits colour as it moves, and fades it over 200 ms on release.
 
 ```tsx
 <GlassLoupe held={dragging} className="track">
@@ -67,11 +68,13 @@ The library drives no motion of its own for groups. Move the members with your o
 
 - Its single child element is the member. Move it with `translate` or a transform without scale; the library owns its CSS `scale`.
 - Place it outside any `GlassGroup`. It never merges with a group or another loupe. Paint it above a bar by DOM order or `z-index`.
-- The default `bend="bevel"` draws detail inward on a knob. Use `bend="fold"` for a selection over a glass tab bar or segmented control.
+- The default `bend="bevel"` enlarges what lies under a slider's knob. Use `bend="fold"` for a selection over a glass tab bar or segmented control, or for a switch's thumb: it shows the bar or track beneath it smaller.
+- `split={false}` turns off the colour split at the held rim. Apple's tab-bar lens has one; its switch thumb and slider knob do not. It also keeps the foreground unsplit and sharp.
 - Pass `foreground` to draw decoration inside the held loupe, such as a tab bar's labels in the selected colour. It is laid out in the member's box at the page's scale, so it lines up with what lies beneath, and is bent on its own (`foregroundBend`, default 0.2). Grow each item about its own centre with `scale: var(--glass-loupe-magnify)` (1 at rest, the held width scale when held: 1.214 by default), as Apple's tab bar does. It is hidden from assistive technology. Hide what it replaces beneath the loupe yourself; the **Tab bar** example cuts the lens out of its labels.
-- A hold grows the member by `heldScale`, a [width, height] pair. The default, `[1.214, 1.352]`, is Apple's held tab-bar lens; pass `[1.56, 1.55]` for a switch thumb or slider knob, as Apple's grow.
+- A hold grows the member by `heldScale`, a [width, height] pair. The default, `[1.214, 1.352]`, is Apple's held tab-bar lens; pass `[1.57, 1.6]` for a switch thumb or `[1.53, 1.55]` for a slider knob, as Apple's grow.
+- The loupe casts a soft shadow while held. To draw your own, set `--glass-loupe-shadow: none` on the loupe and put a `box-shadow` on the member, which grows with the lift. The **Switch** and **Slider** examples do.
 - While held, the foreground splits colour at the rim as the glass beneath does. `foregroundBlur` (default 1.5 pt) softens it toward the rim, fading to sharp over the bent band. 0 keeps it sharp; Reduce Motion turns it off.
-- Props: `held` (default `false`), `heldScale`, `foreground`, `foregroundBend`, `foregroundBlur`, `deliveryPath` and `resolution` as on `GlassGroup`.
+- Props: `held` (default `false`), `bend`, `split` (default `true`), `heldScale`, `foreground`, `foregroundBend`, `foregroundBlur`, `deliveryPath` and `resolution` as on `GlassGroup`.
 
 ## Rules and limits
 

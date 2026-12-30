@@ -32,13 +32,13 @@ The visual suite also drives desktop Safari, on macOS only. Turn on its Remote A
 | `pnpm fixtures` | Builds the package and serves the visual fixtures. Their options are in [visual/AGENTS.md](visual/AGENTS.md) |
 | `pnpm test:visual` | The visual suite on Playwright's Chromium and WebKit and on desktop Safari. One engine: `--project chromium`, `webkit` or `safari` |
 
-While the Safari checks run, leave the Safari window uncovered: a covered window stops drawing frames, and the motion checks time out.
+Quit Safari before its checks: they launch it themselves, and all of them time out if it is already open. While they run, leave the Safari window uncovered: a covered window stops drawing frames, and the motion checks time out.
 
 ## Visual changes
 
 Look at the result in both Chromium and Safari. Playwright's WebKit is close to Safari but not the same, so say in the pull request which browsers you checked.
 
-Three pixel baselines, made on macOS, guard the look in Chromium. If you mean to change the look, run `pnpm test:visual --project chromium --update-snapshots`, inspect each new image, and commit it with the change.
+Three pixel baselines guard the look in Chromium, on macOS and Linux alike. If you mean to change the look, run `pnpm test:visual --project chromium --update-snapshots`, inspect each new image, and commit it with the change.
 
 Performance claims need a measured frame time on the engine in question. Safari runs SVG filters on the CPU, so the filtered area is the cost to watch.
 
@@ -46,7 +46,7 @@ Performance claims need a measured frame time on the engine in question. Safari 
 
 Branch from `develop` and open the pull request against it. Each one is squashed into a single commit.
 
-Three checks run on every pull request: `checks` (types, unit tests, the build, server rendering on React 19 and 18, and the docs build) and the visual suite on Chromium and on Playwright's WebKit. Desktop Safari is not among them, because its screenshots come back blank on the hosted Macs. If you change how the glass is drawn and have a Mac, run `pnpm test:visual --project safari` as well.
+Three checks run on every pull request: `checks` (types, unit tests, the build, server rendering on React 19 and 18, and the docs build) and the visual suite on Chromium and on Playwright's WebKit. `checks` and `visual (chromium)` must pass before a merge. `visual (webkit)` is not required, because GitHub cancels it when no Mac is free within 15 minutes. If it was cancelled, rerun it; if it failed, look into it before merging. Desktop Safari is not among the three, because its screenshots come back blank on the hosted Macs. If you change how the glass is drawn and have a Mac, run `pnpm test:visual --project safari` as well.
 
 If the change affects people who use the package, add a changeset. `pnpm changeset` asks for the bump and a summary and writes the file. You can also write it by hand, as a Markdown file in `.changeset/` with any unused name.
 
@@ -64,11 +64,11 @@ Code comments carry the reason for a decision, not a link to a discussion. Use t
 
 ## Releasing
 
-For the maintainer. Before a beta or a stable release, run `pnpm test:visual --project safari` on a Mac: no pull request check covers desktop Safari.
+For the maintainer. Before a beta or a stable release, quit Safari and run `pnpm test:visual` on a Mac. No pull request check covers desktop Safari, and WebKit may not have run.
 
 1. **Betas** are published from `develop` with the `Beta` workflow: `gh workflow run beta.yml --ref develop`, or **Run workflow** on the Actions tab. It refuses to run if the `version` in `package.json` differs from the one on `main`, which means step 4 was missed.
 2. **A stable release** starts with a pull request from `develop` to `main`, merged with a merge commit.
-3. A "Version Packages" pull request then opens on `main`. Its checks wait until you press **Approve workflows to run** on it, again after each update. If the button is missing, close and reopen the pull request. Merging it, also with a merge commit, publishes the release.
+3. A "Version Packages" pull request then opens on `main`. Its checks wait until you press **Approve workflows to run** on it, again after each update. If the button is missing or does nothing, find the waiting run with `gh run list --branch changeset-release/main` and approve it with `gh api -X POST repos/BYKHD/liquid-glazz/actions/runs/<run id>/approve`. Merging it, also with a merge commit, publishes the release.
 
    If that `Release` run fails, look at npm before merging anything else into `main`. If npm does not have the version, rerun the failed job. If it does, a rerun turns green without creating the tag, so create it with `gh release create vX.Y.Z --target <merge commit of the version pull request>`.
 4. Bring the new version back: `gh pr create --base develop --head main`, merged with a merge commit. If it conflicts, merge `main` into a short-lived branch from `develop` and open the pull request from there.

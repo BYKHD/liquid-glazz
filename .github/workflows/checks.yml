@@ -38,9 +38,10 @@ jobs:
           node -p '"React " + require("react").version' | tee /dev/stderr | grep -q '^React 18\.'
           pnpm check:node
 
+  # Chromium runs on Linux and is required. WebKit needs a Mac, and GitHub often has none free, so it is not required.
   # Desktop Safari is left out: on the hosted M1 Macs its screenshots come back blank. Run it locally before a release.
   visual:
-    runs-on: macos-26
+    runs-on: ${{ matrix.project == 'webkit' && 'macos-26' || 'ubuntu-24.04' }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -56,9 +57,10 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install ${{ matrix.project }}
+      - run: pnpm exec playwright install --with-deps ${{ matrix.project }}
       # Without it, Tab skips buttons in WebKit.
       - name: Turn on keyboard navigation
+        if: matrix.project == 'webkit'
         run: defaults write -g AppleKeyboardUIMode -int 2
       - run: pnpm test:visual --project ${{ matrix.project }} --reporter=list
       - if: failure()

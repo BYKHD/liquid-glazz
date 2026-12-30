@@ -15,6 +15,16 @@ it("shares pending and decoded maps and evicts the least recently used shape", a
   expect(prepare).toHaveBeenCalledTimes(4);
 });
 
+it("tells a pending build whether anyone else wants it", async () => {
+  const cache = new MapCache<boolean>();
+  const build = async (shared: () => boolean) => { await null; return shared(); };
+  const alone = cache.get("a", build);
+  const first = cache.get("b", build);
+  cache.get("b", build);
+  expect(await alone).toBe(false);
+  expect(await first).toBe(true);
+});
+
 it("allows a retry after a decode failure", async () => {
   const cache = new MapCache<number>();
   await expect(cache.get("a", async () => { throw new Error("decode"); })).rejects.toThrow("decode");

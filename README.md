@@ -77,7 +77,7 @@ Reduced transparency (where the browser reports it) shows frost, and forced colo
 
 Until 1.0, a breaking change is a **minor** release and everything else is a **patch**. `^0.1.0` therefore never installs a breaking change.
 
-**What counts as breaking:** a change to the exports, their props and default types; the DOM you can rely on (`asChild`, and the element a ref points at); the `liquid-glazz/style.css` entry point; or the documented custom property `--glass-loupe-magnify`.
+**What counts as breaking:** a change to the exports, their props and default types; the DOM you can rely on (`asChild`, and the element a ref points at); the `liquid-glazz/style.css` entry point; or the documented custom properties `--glass-loupe-magnify` and `--glass-loupe-shadow`.
 
 **What does not:** the look (bend, frost, highlight and default tuning), the other `--glass-*` custom properties, and class names. These changes are listed in the changelog.
 

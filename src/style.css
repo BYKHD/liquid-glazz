@@ -2,6 +2,11 @@
   position: relative;
 }
 
+/* The frost's face. A tinted group sets its own. */
+:where([data-glass-group]) {
+  --glass-face: rgb(245 246 248 / 24%);
+}
+
 :where([data-glass-member]) {
   background-color: transparent;
 }
@@ -30,7 +35,7 @@
 :where([data-glass-unmeasured]) [data-glass-member],
 [data-glass-surface]:not([data-glass-multiple], [data-glass-mapped]),
 [data-glass-frost-member] {
-  background-color: rgb(245 246 248 / 24%);
+  background-color: var(--glass-face);
   -webkit-backdrop-filter: blur(10px) saturate(1.5);
   backdrop-filter: blur(10px) saturate(1.5);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 45%);
@@ -100,7 +105,7 @@
   display: none;
 }
 [data-glass-path="frost"] > [data-glass-surface] > [data-glass-underlay] {
-  background-color: rgb(245 246 248 / 24%);
+  background-color: var(--glass-face);
 }
 
 /* A loupe shows what lies under it, so its fallback keeps the rim and the
@@ -120,7 +125,7 @@
   }
   [data-glass-layer] { display: none; }
   [data-glass-surface] > :is([data-glass-underlay], [data-glass-highlight]) { display: block !important; }
-  [data-glass-underlay] { background-color: rgb(245 246 248 / 24%); }
+  [data-glass-underlay] { background-color: var(--glass-face); }
   [data-glass-loupe-surface] > [data-glass-underlay] {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -341,7 +346,8 @@
    outline image, and a light at the top and bottom, the shared highlight's. Only the lift shadow is the loupe's
    own; it matches Apple's held lens (iOS 26.2) within 0.5% over grey 192 and
    fades with the surface. The box is the built map size, so
-   --glass-loupe-unit restores lengths in the member's own pixels. */
+   --glass-loupe-unit restores lengths in the member's own pixels. A host sets
+   --glass-loupe-shadow to none to draw its own on the member, which scales with the lift. */
 [data-glass-loupe-surface][data-glass-mapped]::after {
   --u: var(--glass-loupe-unit, 1px);
   content: "";
@@ -349,7 +355,7 @@
   border-radius: inherit;
   pointer-events: none;
   scale: var(--glass-loupe-scale);
-  box-shadow: 0 calc(4 * var(--u)) calc(12 * var(--u)) rgb(0 0 0 / 14%);
+  box-shadow: var(--glass-loupe-shadow, 0 calc(4 * var(--u)) calc(12 * var(--u)) rgb(0 0 0 / 14%));
 }
 @media (forced-colors: active) {
   [data-glass-loupe-surface]::after { display: none; }

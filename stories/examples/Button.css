@@ -1,0 +1,50 @@
+.buttons { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 18px; }
+.button {
+  height: 54px;
+  padding: 0 21px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0%);
+  color: #000;
+  font: 400 17px/1 system-ui, sans-serif;
+  /* Apple's label is lighter and a little tighter than macOS draws it by default. */
+  letter-spacing: -0.2px;
+  -webkit-font-smoothing: antialiased;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 330ms linear, color 330ms linear;
+}
+.button[data-circle] { width: 49px; height: 49px; padding: 0; }
+.button[data-tinted] { color: #fff; }
+.button svg { display: block; width: 24px; height: 24px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.button:disabled { color: rgb(0 0 0 / 25%); cursor: default; }
+.button:focus-visible { outline: 2px solid #0a7aff; outline-offset: 2px; }
+
+/* Pressed, the whole button lightens a little and keeps the page's colours, and a white light
+   spreads from the finger over the label too. Both come at once and fade over about a third
+   of a second. For light glass. */
+.button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  --at: circle 150px at var(--x, 50%) var(--y, 50%);
+  background: radial-gradient(var(--at), #fff, rgb(255 255 255 / 60%) 36%, rgb(255 255 255 / 15%) 72%, transparent);
+  opacity: 0;
+  transition: opacity 330ms linear;
+  pointer-events: none;
+}
+.button:enabled:active { background-color: rgb(255 255 255 / 20%); transition: none; }
+.button:enabled:active::after { opacity: var(--light, 34%); transition: none; }
+/* A tinted one lightens in its own colour, and its white label dims into the light. */
+.button[data-tinted]:enabled:active { background-color: color-mix(in srgb, color-mix(in srgb, var(--tint), white 8%) 70%, transparent); color: rgb(255 255 255 / 80%); }
+
+/* With Reduce Motion a press only lights the button. */
+@media (prefers-reduced-motion: no-preference) {
+  .button { scale: 1; transition: background-color 330ms linear, color 330ms linear, scale var(--press-out, var(--swing)), translate var(--press-out, var(--swing)); }
+  /* Apple's growth waits 50 ms, so the quickest tap only lights the button. */
+  .button:enabled:active { scale: var(--grow, 1.14); translate: var(--lean, 0px 0px); transition: scale var(--press-in) 50ms, translate 120ms ease-out; }
+}

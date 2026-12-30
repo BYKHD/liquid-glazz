@@ -31,7 +31,7 @@ function spring(state: SpringState, target: number, [omega, damping]: Spring, dt
 }
 
 export function createLoupeLift() {
-  return { lift: { position: 0, velocity: 0 }, squash: { position: 0, velocity: 0 }, slowVelocity: 0 };
+  return { lift: { position: 0, velocity: 0 }, squash: { position: 0, velocity: 0 }, slowSpeed: 0 };
 }
 
 export function advanceLoupe(state: ReturnType<typeof createLoupeLift>, phase: "rest" | "held" | "leaving",
@@ -40,13 +40,16 @@ export function advanceLoupe(state: ReturnType<typeof createLoupeLift>, phase: "
   if (reduced || phase === "rest") {
     // Keep the full held outline through the opacity-only reduced-motion exit.
     lift.position = phase === "rest" ? 0 : 1;
-    lift.velocity = squash.position = squash.velocity = state.slowVelocity = 0;
+    lift.velocity = squash.position = squash.velocity = state.slowSpeed = 0;
   } else {
     // One clock for the whole model: a long frame advances every part of it by
     // at most 50 ms, or the high-pass would decay while the spring lags behind.
     const step = Math.min(dt, 0.05);
-    state.slowVelocity += (velocity - state.slowVelocity) * -Math.expm1(-step / settings.tau);
-    const target = settings.cap * Math.tanh(settings.gain * (velocity - state.slowVelocity) / settings.cap);
+    // Apple's lens answers a change of speed, not of direction: it flattens as it
+    // speeds up and grows tall as it stops, the same to the left and to the right.
+    const speed = Math.abs(velocity);
+    state.slowSpeed += (speed - state.slowSpeed) * -Math.expm1(-step / settings.tau);
+    const target = settings.cap * Math.tanh(settings.gain * (speed - state.slowSpeed) / settings.cap);
     spring(squash, target, settings.squash, step);
     if (squash.position < low || squash.position > high) {
       squash.position = clamp(squash.position, low, high);

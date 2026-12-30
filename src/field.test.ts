@@ -14,6 +14,18 @@ describe("memberDistance", () => {
     expect(memberDistance(capsule, 100, -5)).toBeCloseTo(5);
   });
 
+  it("eases a capsule's ends into its long sides, as Apple's do", () => {
+    // Apple's 108 x 54 pt capsule on iOS 27.0: how far in from its end the outline is, by depth below the top.
+    const button: Member = { x: 0, y: 0, w: 108, h: 54, r: 27 };
+    for (const [depth, inset] of [[0.5, 26.3], [1, 21.8], [2, 17.5], [3, 14.9], [4, 13], [8, 7.8], [16, 2.4]]) {
+      expect(Math.abs(memberDistance(button, inset, depth)), `${depth} pt down`).toBeLessThan(0.25);
+    }
+    // A tall one eases along its height instead, and a circle has nothing to ease into.
+    expect(memberDistance({ ...button, w: 54, h: 108 }, 1, 22.2)).toBeCloseTo(memberDistance(button, 22.2, 1));
+    const circle: Member = { x: 0, y: 0, w: 54, h: 54, r: 27 };
+    for (const angle of [0.1, 0.5, 1, 1.4]) expect(memberDistance(circle, 27 - 27 * Math.cos(angle), 27 - 27 * Math.sin(angle))).toBeCloseTo(0);
+  });
+
   it("starts a continuous corner 1.52866 r from the corner", () => {
     const box: Member = { x: 0, y: 0, w: 300, h: 300, r: 40 };
     const extent = 1.52866 * 40;

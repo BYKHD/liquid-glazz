@@ -2,6 +2,7 @@
 // the cache's reference: a group may still be displaying that set of maps.
 export class MapCache<T> {
   private readonly entries = new Map<string, Promise<T>>();
+  private readonly shared = new WeakSet<Promise<T>>();
 
   constructor(private readonly limit = 6) {}
 
@@ -9,14 +10,16 @@ export class MapCache<T> {
     return this.entries.has(key);
   }
 
-  get(key: string, prepare: () => Promise<T>): Promise<T> {
+  /** `prepare` can ask, once it has waited, whether anyone else has come to want the entry. */
+  get(key: string, prepare: (shared: () => boolean) => Promise<T>): Promise<T> {
     const hit = this.entries.get(key);
     if (hit) {
+      this.shared.add(hit);
       this.entries.delete(key);
       this.entries.set(key, hit);
       return hit;
     }
-    const pending = prepare().catch(error => {
+    const pending: Promise<T> = prepare(() => this.shared.has(pending)).catch(error => {
       if (this.entries.get(key) === pending) this.entries.delete(key);
       throw error;
     });

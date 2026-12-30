@@ -924,6 +924,55 @@ Object.assign(checks, {
     assert.equal(run.path, "copy");
   },
 
+  // Either would hold up the page as a motion starts: waiting for the GPU's
+  // pixels, or encoding the maps of all its steps in one task.
+  async "a motion's steps are read back and encoded without holding up the page"(d: Driver) {
+    await d.goto("?pilot&path=copy&dur=350");
+    await onCopy(d);
+    const run = await d.evaluate(async () => {
+      const gl = WebGL2RenderingContext.prototype, canvas = HTMLCanvasElement.prototype;
+      const { readPixels, clientWaitSync, getBufferSubData } = gl, { toDataURL } = canvas, later = window.setTimeout;
+      let reads = 0, blocking = 0, task = 0, ready = false;
+      const encoded = new Map<number, number>();
+      gl.readPixels = function (...args: unknown[]) {
+        reads++;
+        if (typeof args[6] !== "number") blocking++; // Into memory, not a buffer.
+        return readPixels.apply(this, args as never);
+      };
+      gl.clientWaitSync = function (...args) {
+        const status = clientWaitSync.apply(this, args);
+        ready = status === this.ALREADY_SIGNALED || status === this.CONDITION_SATISFIED;
+        return status;
+      };
+      gl.getBufferSubData = function (...args: unknown[]) {
+        if (!ready) blocking++; // Collected before the GPU was done.
+        ready = false;
+        return getBufferSubData.apply(this, args as never);
+      };
+      canvas.toDataURL = function (...args) {
+        encoded.set(task, (encoded.get(task) ?? 0) + 1);
+        return toDataURL.apply(this, args);
+      };
+      window.setTimeout = ((run: () => void, ms?: number) => later(() => { task++; run(); }, ms)) as typeof setTimeout;
+      document.querySelectorAll<HTMLElement>("[data-glass-member]")[1].click();
+      // Until every step is encoded, however slow the GPU is.
+      for (let seen = -1, now = 0; now === 0 || now !== seen;) {
+        seen = now;
+        await new Promise(resolve => later(resolve, 1500));
+        now = [...encoded.values()].reduce((a, b) => a + b, 0);
+      }
+      Object.assign(gl, { readPixels, clientWaitSync, getBufferSubData });
+      Object.assign(canvas, { toDataURL });
+      window.setTimeout = later;
+      const images = [...encoded.values()];
+      return { reads, blocking, images: images.reduce((a, b) => a + b, 0), most: Math.max(...images) };
+    });
+    assert.ok(run.reads > 0 && run.images > 20, `the motion drew its steps: ${JSON.stringify(run)}`);
+    assert.equal(run.blocking, 0, `blocking reads of ${run.reads}`);
+    // One shape's: the bend (two images in Chromium), the highlight, the coverage and two outlines.
+    assert.ok(run.most <= 6, `images encoded in one task: ${run.most}`);
+  },
+
   // An feImage whose URL is not in WebKit's memory cache loads in a later task,
   // and until then the lens draws unfiltered: the page shows sharp through it.
   async "every filter swapped in finds its images already loaded"(d: Driver) {
@@ -1175,6 +1224,28 @@ checks["a loupe copies each overlapping group in DOM order and excludes other lo
   await until(copied, values => JSON.stringify(values) === JSON.stringify(labels), "first group returned under second");
 };
 
+// What Apple's glass tinted (0, 136, 255) shows over flat pages on iOS 27.0.
+const tinted: Record<string, Array<[page: string, shown: number[]]>> = {
+  "scheme=light": [["#000", [0, 106, 206]], ["#c0c0c0", [0, 129, 243]], ["#fff", [0, 136, 254]]],
+  "scheme=dark": [["#000", [0, 136, 255]], ["#c0c0c0", [25, 145, 250]], ["#fff", [29, 147, 250]]],
+  "variant=clear&scheme=light": [["#000", [0, 81, 166]], ["#c0c0c0", [0, 126, 239]]],
+};
+export async function checkTint(d: Driver, path: "backdrop-filter" | "copy") {
+  for (const [look, pages] of Object.entries(tinted)) {
+    // A custom property, set after the group mounted, as a theme switch does.
+    await d.goto(`?${look}&path=${path}&tint=var(--accent, red)`);
+    await until(() => d.evaluate(() => document.querySelector("[data-glass-group]")?.getAttribute("data-glass-path")), value => value === path, path);
+    await d.evaluate(() => document.documentElement.style.setProperty("--accent", "rgb(0 136 255)"));
+    const m = await member(d);
+    for (const [page, shown] of pages) {
+      await d.evaluate(page => { document.querySelector("main")!.style.background = page; }, page);
+      await until(() => rgb(d, [[m.x, m.y]]), ([pixel]) => shown.every((v, c) => Math.abs(pixel[c] - v) <= 4), `${look} over ${page}, Apple's ${shown}`);
+    }
+  }
+}
+
+checks["a tint shows Apple's colours, follows how bright the page is and follows its custom property"] = d => checkTint(d, "copy");
+
 export async function checkNativeBar(d: Driver) {
   for (const path of ["backdrop-filter", "copy"]) {
     await d.goto(`?loupe&nativebar&path=${path}`);
@@ -1303,7 +1374,24 @@ checks["the loupe splits a vertical line along its rim and reduces the span with
   }
 };
 
-checks["a warm loupe draws on its first held frame and squashes in both directions without building maps"] = async d => {
+checks["a loupe without the colour split bends the line and keeps it grey, and a host can replace its shadow"] = async d => {
+  for (const path of d.engine === "chromium" ? ["copy", "backdrop-filter"] : ["copy"]) {
+    await d.motion?.(false);
+    await d.goto(`?loupe&splitprobe&nosplit&path=${path}&resolution=1` + (d.motion ? "" : "&testmotion=allow"));
+    await until(() => d.evaluate(() => document.querySelector<HTMLElement>(".loupe-knob")?.style.scale),
+      value => value === "1.214 1.352", "settled held size");
+    await until(() => d.evaluate(() => document.querySelector("#drag-track")!.querySelectorAll("feDisplacementMap").length),
+      count => count === 1, "only the bend, with motion allowed");
+    await frames(d);
+    for (const row of await colourOrder(d)) assert.ok(row.contrast < 6, `${path}: colour at the rim: ${JSON.stringify(row)}`);
+    const shadow = () => d.evaluate(() => getComputedStyle(document.querySelector("#drag-track > [data-glass-surface]")!, "::after").boxShadow);
+    assert.match(await shadow(), /rgba\(0, 0, 0, 0\.14\)/, "the lift shadow by default");
+    await d.evaluate(() => document.querySelector<HTMLElement>("#drag-track")!.style.setProperty("--glass-loupe-shadow", "none"));
+    assert.equal(await shadow(), "none", "the host's shadow");
+  }
+};
+
+checks["a warm loupe draws on its first held frame and squashes alike in both directions without building maps"] = async d => {
   await d.motion?.(false);
   for (const path of d.engine === "chromium" ? ["copy", "backdrop-filter"] : ["copy"]) {
     await d.goto(`?loupe&rest&splitprobe&testmotion=allow&path=${path}&resolution=1`);
@@ -1355,18 +1443,18 @@ checks["a warm loupe draws on its first held frame and squashes in both directio
         const drag = async (direction: number) => {
           const origin = parseFloat(knob.style.translate) || 0;
           const start = await frame();
-          let peak = size();
-          for (let now = start; now - start < 200;) {
+          let flat = size(), tall = flat;
+          for (let now = start; now - start < 1400;) {
             now = await frame();
-            knob.style.translate = `${origin + direction * (now - start)}px`;
+            // Move for 200 ms, then stop for long enough to settle.
+            knob.style.translate = `${origin + direction * Math.min(now - start, 200)}px`;
             const drawn = size();
-            if ((drawn.h - peak.h) * direction < 0) peak = drawn;
+            if (drawn.h < flat.h) flat = drawn;
+            if (drawn.h > tall.h) tall = drawn;
           }
-          return peak;
+          return { flat, tall };
         };
         const right = await drag(1);
-        const released = await frame();
-        while (await frame() - released < 1200);
         const left = await drag(-1);
         return { rest, first, held, right, left, builds, decodes, sameFilter: filter === track.querySelector("filter"),
           sameCopy: copy === track.querySelector("[data-glass-lens]")?.querySelector("[data-glass-copy]") };
@@ -1383,9 +1471,11 @@ checks["a warm loupe draws on its first held frame and squashes in both directio
     assert.match(result.first.filter, /url\(/);
     assert.ok(result.first.bend > 0 && result.first.span > 0, JSON.stringify(result.first));
     assert.ok(Math.abs(result.held.w - 180 * 1.214) < 0.02 && Math.abs(result.held.h - 160 * 1.352) < 0.02, JSON.stringify(result));
-    assert.ok(result.right.w > result.held.w * 1.03 && result.right.h < result.held.h * 0.95, JSON.stringify(result));
-    assert.ok(result.left.w < result.held.w * 0.97 && result.left.h > result.held.h * 1.05, JSON.stringify(result));
-    for (const { bend } of [result.right, result.left])
+    for (const { flat, tall } of [result.right, result.left]) {
+      assert.ok(flat.w > result.held.w * 1.03 && flat.h < result.held.h * 0.95, JSON.stringify(result));
+      assert.ok(tall.w < result.held.w * 0.97 && tall.h > result.held.h * 1.05, JSON.stringify(result));
+    }
+    for (const { bend } of [result.right.flat, result.right.tall, result.left.flat, result.left.tall])
       assert.ok(Math.abs(bend / result.held.bend - 1) < 0.08, `a squashed lens keeps the held bend: ${JSON.stringify(result)}`);
     assert.equal(result.builds, 0);
     assert.equal(result.decodes, 0);

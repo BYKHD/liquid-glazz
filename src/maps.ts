@@ -18,10 +18,11 @@ export function bendOf(members: Member[], clear = false, bend?: GroupShape["bend
   if (bend && !Array.isArray(bend)) {
     const height = members[0].h * bend.y;
     // Largest absolute shift in held points. The fold is strongest right at the
-    // outline (+6.3 pt); its outward extremum is −4.07 pt.
+    // outline (+6.3 pt); its outward extremum is −4.07 pt. The bevel fits the top,
+    // bottom and end of Apple's held slider knob on iOS 27.0 within 0.4 pt.
     const fold = bend.profile === "fold";
-    const amount = fold ? foldShift(0, Infinity) : 0.55 * height;
-    const depth = fold ? 22 - 4 * clamp01((height - 44) / (72.67 - 44)) : 0.19 * height;
+    const amount = fold ? foldShift(0, Infinity) : 0.3 * height;
+    const depth = fold ? 22 - 4 * clamp01((height - 44) / (72.67 - 44)) : 0.18 * height;
     return { size, amount, depth, loupe: bend };
   }
   const [shift, bevel] = bend ?? (clear ? [0.65, 0.36] : [0.5, 0.25]);
@@ -83,9 +84,9 @@ export function foldShift(t: number, end: number) {
 /** SVG scale in map points. Allow both signs on the most compressed held axis.
  * WebKit misplaces the copy past a scale near the shape's smallest side, and
  * Playwright's WebKit blanks the top rows past about 160 whatever the size.
- * A loupe's scale stops at 0.9 of that side and at 150; the bevel's shift beyond
- * is its vertical tangent at the outline, so the bytes saturate in its outer
- * 0.3% of height (more only on knobs over 167 pt). The fold never reaches either. */
+ * A loupe's scale stops at 0.9 of that side and at 150. The bevel takes 0.6 of the
+ * side, so it meets only the second, on built sides over 250 pt, where the bytes
+ * saturate next to the outline. The fold never reaches either. */
 export function displacementScale(amount: number, loupe?: LoupeBend, size = Infinity) {
   return loupe ? Math.min(2 * amount / Math.min(loupe.x, loupe.y), 0.9 * size, 150) : 2 * amount;
 }
